@@ -6,7 +6,7 @@ source_url: https://developer.paylov.uz/subscribe/delete-user-card
 
 ### Endpoint details
 
-> **Method:** `DELETE`<br>**URL:** BASE_URL/merchant/`userCard/deleteUserCard/?**userCardId=78a3535a-c4f6-4287-sssf-2axxb3aadaaf**`<br>**Header:**
+> **Method:** `DELETE`<br>**URL:** BASE_URL/merchant/<code>userCard/deleteUserCard/?<b>userCardId=78a3535a-c4f6-4287-sssf-2axxb3aadaaf</b></code><br>**Header:**
 
 ```http
 Authorization: Bearer < ACCESS_TOKEN >
@@ -38,4 +38,4 @@ Authorization: Bearer < ACCESS_TOKEN >
 ```
 
 ## Notes (extraction)
-- UZ adds a prose explanation that userCardId identifies the card to delete. The example identifier contains non-UUID text “sssf” and “xx”, preserved.
+- EN and RU bold the query inside the URL example. UZ displays the URL in a single code span and adds a prose explanation that `userCardId` identifies the card to delete. The example identifier contains non-UUID text “sssf” and “xx”, preserved.
