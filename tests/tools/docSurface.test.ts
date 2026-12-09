@@ -200,6 +200,11 @@ it('fails on a missing public class file', () => {
   expect(problemsOf({ ...base, sources })).toContain('src/onboarding/client.ts is missing');
 });
 
+it('reports a source the parser cannot read instead of scanning its partial tree', () => {
+  const input = edit('index.ts', "from './client.js';", "from './client.js';\nexport const = ;");
+  expect(problemsOf(input)).toContain('src/index.ts: source cannot be parsed for the surface scan');
+});
+
 it('reads exports through the parser, not line text', () => {
   const input = edit(
     'index.ts',

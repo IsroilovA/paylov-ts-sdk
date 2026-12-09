@@ -4,7 +4,10 @@ import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseSync } from 'oxc-parser';
 
-/** @typedef {{ specifier: string, runtime: boolean }} ImportEdge */
+/**
+ * @typedef {{ specifier: string, runtime: boolean }} ImportEdge
+ * @typedef {{ edges: ImportEdge[], problem?: string }} ImportScan
+ */
 
 /** TypeScript files under `directory`, as absolute paths. @param {string} directory */
 export function sourceFiles(directory) {
@@ -20,14 +23,14 @@ function onlyTypes(entries) {
   return entries.length > 0 && entries.every((entry) => entry.isType);
 }
 
-/** @param {string} path @returns {ImportEdge[]} */
+/** @param {string} path @returns {ImportScan} */
 export function importsOf(path) {
   return importsOfSource(path, readFileSync(path, 'utf8'));
 }
 
-/** @param {string} path names the language @param {string} source @returns {ImportEdge[]} */
+/** @param {string} path names the language @param {string} source @returns {ImportScan} */
 export function importsOfSource(path, source) {
-  const { module } = parseSync(path, source);
+  const { module, errors } = parseSync(path, source);
   /** @type {ImportEdge[]} */
   const edges = [];
 
@@ -43,5 +46,7 @@ export function importsOfSource(path, source) {
     const specifier = /^(['"`])([^'"`$]*)\1$/.exec(text)?.[2] ?? '<dynamic>';
     edges.push({ specifier, runtime: true });
   }
-  return edges;
+  return errors.length > 0
+    ? { edges, problem: 'source cannot be parsed for import scanning' }
+    : { edges };
 }

@@ -96,6 +96,13 @@ describe('architecture problems', () => {
     ]);
   });
 
+  it('reports a module the parser cannot read', () => {
+    const imports = new Map([['core/http.ts', importsOfSource('http.ts', 'const = ;')]]);
+    expect(architectureProblems({ exists, imports }).problems).toEqual([
+      'src/core/http.ts: source cannot be parsed for import scanning',
+    ]);
+  });
+
   it('reports a missing required path of a surface', () => {
     const { problems } = architectureProblems({
       exists: (path) => path !== 'src/webhooks/receiver.ts',
@@ -118,6 +125,13 @@ describe('runtime dependencies', () => {
     const imports = new Map([['src/core/http.ts', importsOfSource('http.ts', source)]]);
     expect(dependencyProblems({ packageJson, imports })).toEqual([
       expect.stringMatching(/^src\/core\/http\.ts has a forbidden runtime dependency: /),
+    ]);
+  });
+
+  it('reports a source the parser cannot read', () => {
+    const imports = new Map([['src/core/http.ts', importsOfSource('http.ts', 'const = ;')]]);
+    expect(dependencyProblems({ packageJson, imports })).toEqual([
+      'src/core/http.ts: source cannot be parsed for import scanning',
     ]);
   });
 

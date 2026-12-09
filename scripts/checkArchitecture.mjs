@@ -7,7 +7,10 @@ import { basename, dirname, join, normalize, relative, resolve } from 'node:path
 import { report } from './report.mjs';
 import { importsOf, sourceFiles } from './sourceImports.mjs';
 
-/** @typedef {import('./sourceImports.mjs').ImportEdge} ImportEdge */
+/**
+ * @typedef {import('./sourceImports.mjs').ImportEdge} ImportEdge
+ * @typedef {import('./sourceImports.mjs').ImportScan} ImportScan
+ */
 
 /** Feature folder → its `docs/paylov` and `docs/usage` pages. */
 const features = {
@@ -191,16 +194,19 @@ function moduleProblems(from, edges) {
 }
 
 /**
- * Missing surface paths and forbidden imports.
- * @param {{ exists: (path: string) => boolean, imports: ReadonlyMap<string, readonly ImportEdge[]> }} input
- *   `exists` takes a repository-relative path; `imports` maps each path relative to src/ to its edges
+ * Missing surface paths, unparsable modules and forbidden imports.
+ * @param {{ exists: (path: string) => boolean, imports: ReadonlyMap<string, ImportScan> }} input
+ *   `exists` takes a repository-relative path; `imports` maps each path relative to src/ to its scan
  * @returns {{ problems: string[], summary: string }}
  */
 export function architectureProblems({ exists, imports }) {
   const missing = Object.entries(requiredPaths).flatMap(([surface, paths]) =>
     paths.filter((path) => !exists(path)).map((path) => `${surface} is missing ${path}`),
   );
-  const forbidden = [...imports].flatMap(([from, edges]) => moduleProblems(from, edges));
+  const forbidden = [...imports].flatMap(([from, { edges, problem }]) => [
+    ...(problem === undefined ? [] : [`src/${from}: ${problem}`]),
+    ...moduleProblems(from, edges),
+  ]);
   const surfaces = Object.keys(requiredPaths).length;
   const rules = Object.keys(layerRules).length;
   return {

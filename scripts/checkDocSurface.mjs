@@ -23,9 +23,10 @@ const entryFiles = ['index.ts', 'testing.ts'];
 /** Consumer instruction files that INDEX.md mentions in prose; they are not usage topics. */
 const consumerSideFiles = new Set(['CLAUDE.md', 'AGENTS.md']);
 
-/** Runtime export names of the entry point; type-only exports are skipped. @param {string} path @param {string} source */
-function valueExportsOf(path, source) {
-  const { module } = parseSync(path, source);
+/** @typedef {import('oxc-parser').ParseResult} ParseResult */
+
+/** Runtime export names of the entry point; type-only exports are skipped. @param {ParseResult} parsed */
+function valueExportsOf({ module }) {
   return new Set(
     module.staticExports.flatMap(({ entries }) =>
       entries.flatMap(({ isType, exportName }) =>
@@ -56,9 +57,8 @@ function resourceFieldOf(member) {
   return [name.name, member.key.name];
 }
 
-/** PaylovClient's `<property>: <X>Resource` fields, keyed by the interface name. @param {string} path @param {string} source */
-function namespacesOf(path, source) {
-  const { program } = parseSync(path, source);
+/** PaylovClient's `<property>: <X>Resource` fields, keyed by the interface name. @param {ParseResult} parsed */
+function namespacesOf({ program }) {
   const members = paylovClientClassOf(program)?.body.body ?? [];
   /** @type {Map<string, string>} */
   const namespaces = new Map();
@@ -96,10 +96,9 @@ function docBefore(source, docs, start) {
 /**
  * Exported `*Resource` interfaces with their method signatures and, in a class file, exported
  * classes with their public methods, each with the JSDoc block directly before it.
- * @param {string} path @param {string} source @param {boolean} withClasses @returns {Surface[]}
+ * @param {string} source @param {ParseResult} parsed @param {boolean} withClasses @returns {Surface[]}
  */
-function surfacesOf(path, source, withClasses) {
-  const { program, comments } = parseSync(path, source);
+function surfacesOf(source, { program, comments }, withClasses) {
   const docs = comments.filter(({ type, value }) => type === 'Block' && value.startsWith('*'));
   /** @type {Surface[]} */
   const surfaces = [];
@@ -194,19 +193,20 @@ export function docSurfaceProblems({ sources, index, topics }) {
   const missing = [...entryFiles, ...classFiles]
     .filter((file) => !sources.has(file))
     .map((file) => `src/${file} is missing`);
-  const sourceOf = (/** @type {string} */ file) => sources.get(file) ?? '';
-  const valueExports = new Set(
-    entryFiles.flatMap((file) => [...valueExportsOf(file, sourceOf(file))]),
-  );
-  const namespaces = namespacesOf('client.ts', sourceOf('client.ts'));
+  const sorted = [...sources].toSorted(([a], [b]) => a.localeCompare(b));
+  const parsed = new Map(sorted.map(([file, source]) => [file, parseSync(file, source)]));
+  const parsedOf = (/** @type {string} */ file) => parsed.get(file) ?? parseSync(file, '');
+  const unparsable = [...parsed]
+    .filter(([, { errors }]) => errors.length > 0)
+    .map(([file]) => `src/${file}: source cannot be parsed for the surface scan`);
+  const valueExports = new Set(entryFiles.flatMap((file) => [...valueExportsOf(parsedOf(file))]));
+  const namespaces = namespacesOf(parsedOf('client.ts'));
   const indexLines = index.split('\n');
-  const methods = [...sources]
-    .toSorted(([a], [b]) => a.localeCompare(b))
-    .flatMap(([file, source]) =>
-      surfacesOf(file, source, classFiles.includes(file)).flatMap((surface) =>
-        surfaceProblems(file, surface, indexLines, namespaces),
-      ),
-    );
+  const methods = sorted.flatMap(([file, source]) =>
+    surfacesOf(source, parsedOf(file), classFiles.includes(file)).flatMap((surface) =>
+      surfaceProblems(file, surface, indexLines, namespaces),
+    ),
+  );
   const exports = [...valueExports]
     .toSorted()
     .filter((name) => !index.includes(name))
@@ -222,6 +222,7 @@ export function docSurfaceProblems({ sources, index, topics }) {
   return {
     problems: [
       ...missing,
+      ...unparsable,
       ...methods,
       ...exports,
       ...unlisted,
