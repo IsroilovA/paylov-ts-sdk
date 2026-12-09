@@ -27,7 +27,7 @@ import {
   type PaylovFakeMethod,
   type PaylovFakeSurface,
 } from '../../src/testing.js';
-import type { IsEqual } from './exact.js';
+import { consume, type IsEqual } from './exact.js';
 
 const fake = new PaylovFakeGateway();
 const clientConfig: PaylovClientConfig = fake.clientConfig;
@@ -39,7 +39,7 @@ const holdsScripts: PaylovFakeSurface<HoldsResource, { readonly create: Transact
   fake.holds;
 const holdCreateScript: PaylovFakeMethod<TransactionReference, CreateHoldParams> =
   fake.holds.create;
-void [clientConfig, onboardingConfig, holdScript, anyScript, holdsScripts, holdCreateScript];
+consume(clientConfig, onboardingConfig, holdScript, anyScript, holdsScripts, holdCreateScript);
 
 const captured: readonly CaptureHoldParams[] = fake.holds.capture.requests;
 const amountTiyin: number | undefined = fake.holds.capture.requests[0]?.amountTiyin;
@@ -47,7 +47,7 @@ const listed: readonly ListTransactionsParams[] = fake.transactions.list.request
 const statusRequests: readonly undefined[] = fake.gateway.getStatus.requests;
 const panRequests: readonly StartPanPaymentParams[] = fake.payments.startPanPayment.requests;
 const onboardedUsername: string | undefined = fake.onboarding.complete.requests[0]?.username;
-void [captured, amountTiyin, listed, statusRequests, panRequests, onboardedUsername];
+consume(captured, amountTiyin, listed, statusRequests, panRequests, onboardedUsername);
 
 fake.payments.create.reply({ transactionId: '00000000-0000-4000-8000-000000000001' });
 fake.cards.delete.reply();
@@ -68,9 +68,9 @@ fake.cards.get.reply(null);
 // @ts-expect-error a miss is a scripted failure, not a `null` reply
 fake.holds.get.reply(null);
 // @ts-expect-error every namespace mirrors the client; there is no `close` script
-void fake.payments.close;
+consume(fake.payments.close);
 // @ts-expect-error the client's `close` is not an I/O method script
-void fake.close;
+consume(fake.close);
 // @ts-expect-error `persist` is a boolean
 fake.holds.get.hang({ persist: 'always' });
 // @ts-expect-error a scripted failure has no reason
@@ -80,10 +80,10 @@ fake.holds.capture.requests[0] = { transactionId: 't', amountTiyin: 100 };
 // @ts-expect-error each method records its own params type
 const wrongParams: readonly CaptureHoldParams[] = fake.holds.release.requests;
 // @ts-expect-error the fake keeps no request log beside each method's `requests`
-void fake.calls;
+consume(fake.calls);
 // @ts-expect-error the fake never records a password
-void fake.onboarding.complete.requests[0]?.password;
-void wrongParams;
+consume(fake.onboarding.complete.requests[0]?.password);
+consume(wrongParams);
 
 type ClientNamespace = {
   [K in keyof PaylovClient]: PaylovClient[K] extends object
@@ -114,25 +114,25 @@ const missingMethod: MirrorsClient<{
     ? Omit<PaylovFakeGateway['cards'], 'get'>
     : PaylovFakeGateway[K];
 }> = true;
-void [fakeMirrorsClient, missingNamespace, missingMethod];
+consume(fakeMirrorsClient, missingNamespace, missingMethod);
 
 // @ts-expect-error iterate is served by the transactions.list script
-void fake.transactions.iterate;
+consume(fake.transactions.iterate);
 // holds.create replies with what the gateway sends; the SDK adds the deadline itself.
 type HoldCreateReply = Parameters<typeof fake.holds.create.reply>[0];
 const replyHasNoDeadline: 'clientCaptureDeadline' extends keyof HoldCreateReply ? false : true =
   true;
-void replyHasNoDeadline;
+consume(replyHasNoDeadline);
 fake.holds.create.reply({ transactionId: 't' });
 
 const simulatedFake = new PaylovFakeGateway({ simulate: true, now: () => new Date() });
 // @ts-expect-error the simulation clock returns a Date
 const numericClockFake = new PaylovFakeGateway({ now: () => 0 });
-void [simulatedFake, numericClockFake];
+consume(simulatedFake, numericClockFake);
 const refundingFake = new PaylovFakeGateway({ simulate: true, refundWindowMinutes: 60 });
 // @ts-expect-error the refund window is a number of minutes
 const textWindowFake = new PaylovFakeGateway({ simulate: true, refundWindowMinutes: '1h' });
-void [refundingFake, textWindowFake];
+consume(refundingFake, textWindowFake);
 declare const card: Card;
 const cardOptions: PaylovFakeCardOptions = { spendableTiyin: 10_000_000 };
 refundingFake.addCard(card, cardOptions);
@@ -146,7 +146,7 @@ fake.token.fail('rate_limit_exceeded', { retryAfterSeconds: 48 }, { persist: tru
 // @ts-expect-error grants are the two the SDK sends
 fake.token.fail('invalid_grant', { grant: 'client_credentials' });
 const grants: readonly ('password' | 'refresh_token')[] = fake.token.requests;
-void grants;
+consume(grants);
 
 const panCard: PaylovFakePanCard = {
   cardNumber: 'PAN-FROM-SECURE-INPUT',
@@ -160,7 +160,7 @@ refundingFake.addPanCard({ ...panCard, spendableTiyin: '100000' });
 // @ts-expect-error the card id comes from the binding, never from the PAN card
 refundingFake.addPanCard({ ...panCard, details: { cardId: 'c' } });
 const delayingFake = new PaylovFakeGateway({ simulate: true, refundReceiptDelaySeconds: 15 });
-void delayingFake;
+consume(delayingFake);
 
 const store: PaylovSimulatorStore = {
   load: () => Promise.resolve(undefined),
@@ -170,13 +170,15 @@ const simulator: Promise<PaylovSimulator> = startGatewaySimulator({
   port: 4010,
   store,
   panCards: [panCard],
-  onProblem: (problem: string) => void problem,
+  onProblem: (problem: string) => {
+    consume(problem);
+  },
 });
 // @ts-expect-error the certificate and key are PEM text
 void startGatewaySimulator({ tls: { cert: 1, key: 'KEY' } });
 declare const running: PaylovSimulator;
 // @ts-expect-error a simulator has no scripts; script calls on PaylovFakeGateway
-void running.payments;
+consume(running.payments);
 const simulatorUrl: Promise<string> = simulator.then(({ url }) => url);
 void simulatorUrl;
 
@@ -190,4 +192,4 @@ const request: WebhookInput = createWebhookRequest(
   },
   { login: 'EXAMPLE-LOGIN', password: 'EXAMPLE-PASSWORD' },
 );
-void request;
+consume(request);

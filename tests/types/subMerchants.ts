@@ -6,6 +6,7 @@ import {
   type SubMerchantCreated,
   type SubMerchantOrganization,
 } from '../../src/index.js';
+import { consume } from './exact.js';
 
 declare const client: PaylovClient;
 declare const organization: SubMerchantOrganization;
@@ -25,4 +26,4 @@ const pinflOrganization: CreateSubMerchantParams = {
   pinfl: '12345678901234',
   organization,
 };
-void [byTin, byPinfl, byBoth, withOrganization, wireSpic, neither, pinflOrganization];
+consume(byTin, byPinfl, byBoth, withOrganization, wireSpic, neither, pinflOrganization);

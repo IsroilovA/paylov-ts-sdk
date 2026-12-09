@@ -8,6 +8,7 @@ import type {
   StartPanPaymentParams,
   TransactionReference,
 } from '../../src/index.js';
+import { consume } from './exact.js';
 
 declare const client: PaylovClient;
 declare const cardNumberFromSecureInput: string;
@@ -42,7 +43,7 @@ void client.payments.pay({ transactionId, cardId });
 
 const refunded: PaymentRefunded = await client.payments.refund({ transactionId });
 const refundedAt: Date = refunded.refundedAt;
-void refundedAt;
+consume(refundedAt);
 // @ts-expect-error there is no partial refund
 void client.payments.refund({ transactionId, amountTiyin: 100 });
 
@@ -53,11 +54,11 @@ const startParams = {
 } satisfies StartPanPaymentParams;
 const started: PanPaymentStarted = await client.payments.startPanPayment(startParams);
 const phone: string = started.otpSentPhone;
-void phone;
+consume(phone);
 // @ts-expect-error extId is not stored by Paylov, so it is not accepted
 void client.payments.startPanPayment({ ...startParams, extId: 'order-1' });
 // @ts-expect-error the PAN payment result carries no extId
-void started.extId;
+consume(started.extId);
 // @ts-expect-error the SDK sends no OTP SMS settings
 void client.payments.confirmPanPayment({ transactionId, otp: otpFromUser, sms: {} });
 

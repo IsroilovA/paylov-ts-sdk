@@ -3,6 +3,7 @@
 import type { IncomingMessage } from 'node:http';
 
 import { PaylovWebhookReceiver, type WebhookOutcome } from '../../src/index.js';
+import { consume } from './exact.js';
 
 const receiver = new PaylovWebhookReceiver({
   credentials: [
@@ -13,13 +14,13 @@ const receiver = new PaylovWebhookReceiver({
   ],
 });
 // @ts-expect-error at least one credential pair
-void new PaylovWebhookReceiver({ credentials: [] });
+consume(new PaylovWebhookReceiver({ credentials: [] }));
 // @ts-expect-error a single pair goes in the credentials list
-void new PaylovWebhookReceiver({ login: 'EXAMPLE-CALLBACK-LOGIN', password: 'x' });
+consume(new PaylovWebhookReceiver({ login: 'EXAMPLE-CALLBACK-LOGIN', password: 'x' }));
 const outcome: WebhookOutcome = receiver.receive({ method: 'POST', headers: {}, body: {} });
 if (outcome.kind !== 'invalid') {
   const credentialIndex: number = outcome.credentialIndex;
-  void credentialIndex;
+  consume(credentialIndex);
 }
 
 declare const nodeRequest: IncomingMessage;
@@ -43,16 +44,16 @@ void receiver.receive({ method: 'POST', headers: {}, body: new Blob([]) });
 switch (outcome.kind) {
   case 'transaction.cancel': {
     const cancelledAt: Date = outcome.cancelledAt;
-    void [outcome.transactionId, outcome.amountTiyin, cancelledAt];
+    consume(outcome.transactionId, outcome.amountTiyin, cancelledAt);
     // @ts-expect-error notifications carry no JSON-RPC id
-    void outcome.id;
+    consume(outcome.id);
     break;
   }
   case 'invalid':
-    void outcome.reason;
+    consume(outcome.reason);
     break;
   default: {
     const exhaustive: never = outcome;
-    void exhaustive;
+    consume(exhaustive);
   }
 }

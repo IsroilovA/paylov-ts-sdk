@@ -6,6 +6,7 @@ import {
   type CompleteOnboardingParams,
   type OnboardingCompleted,
 } from '../../src/index.js';
+import { consume } from './exact.js';
 
 declare const onboardingToken: string;
 declare const merchantUsername: string;
@@ -17,7 +18,7 @@ const checkParams: CheckOnboardingTokenParams = { token: onboardingToken };
 const usable: boolean = await onboarding.checkToken(checkParams, {
   signal: AbortSignal.timeout(5_000),
 });
-void usable;
+consume(usable);
 
 const completeParams: CompleteOnboardingParams = {
   token: onboardingToken,
@@ -26,7 +27,7 @@ const completeParams: CompleteOnboardingParams = {
 };
 const credentials: OnboardingCompleted = await onboarding.complete(completeParams);
 const { consumerKey, consumerSecret, username } = credentials;
-void [consumerKey, consumerSecret, username];
+consume(consumerKey, consumerSecret, username);
 
 // @ts-expect-error complete needs the token, the username and the password
 void onboarding.complete({ token: onboardingToken, username: merchantUsername });

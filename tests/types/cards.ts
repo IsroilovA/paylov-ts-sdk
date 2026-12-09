@@ -9,7 +9,7 @@ import type {
   PaylovClient,
   StartPanBindingParams,
 } from '../../src/index.js';
-import type { IsEqual } from './exact.js';
+import { consume, type IsEqual } from './exact.js';
 
 declare const client: PaylovClient;
 const cardId = '5eed0000-0000-4000-8000-000000000001';
@@ -25,7 +25,7 @@ export const startParams = {
 } satisfies StartPanBindingParams;
 
 const { cardExpiry, ...withoutExpiry } = startParams;
-void cardExpiry;
+consume(cardExpiry);
 // @ts-expect-error the expiry is required
 export const missingExpiry: StartPanBindingParams = withoutExpiry;
 
@@ -38,7 +38,7 @@ export async function bindCard(otp: string): Promise<readonly Card[]> {
   void confirmed;
   const cards = await client.cards.list({ userId: startParams.userId });
   // @ts-expect-error the list is read-only
-  void cards.push;
+  consume(cards.push);
   return cards;
 }
 
@@ -53,10 +53,10 @@ export async function removalResolvesVoid(): Promise<void> {
 export async function cardStateIsFlat(params: GetCardParams): Promise<boolean> {
   const card = await client.cards.get(params);
   const processing: CardProcessing = card.processing;
-  void processing;
+  consume(processing);
   // @ts-expect-error the card state is flat, not a nested status object
   const { status }: { readonly status: unknown } = card;
-  void status;
+  consume(status);
   return card.isActive && card.isSmsEnabled && card.processingStatus === 'active';
 }
 

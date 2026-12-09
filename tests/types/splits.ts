@@ -14,7 +14,7 @@ import {
   type SplitShare,
   type TransactionReference,
 } from '../../src/index.js';
-import type { IsEqual } from './exact.js';
+import { consume, type IsEqual } from './exact.js';
 
 declare const client: PaylovClient;
 declare const items: readonly FiscalReceiptItem[];
@@ -36,9 +36,9 @@ const resendParams = {
 void client.splits.resendReceipt(resendParams).then((resent: SplitReceiptResent) => {
   const status: SplitReceiptStatus = resent.status;
   const unknownStatus: SplitReceiptStatus = 'queued';
-  void [status, unknownStatus];
+  consume(status, unknownStatus);
   // @ts-expect-error the OFD's raw diagnostic text is not exposed
-  void resent.lastOfdError;
+  consume(resent.lastOfdError);
 });
 // A recipient without items may stand beside one with items.
 void client.splits.resendReceipt({
@@ -53,8 +53,8 @@ void split.then((found) => {
   const status: SplitRecipientStatus | undefined = share?.status;
   const unknownStatus: SplitRecipientStatus = 'pending';
   const receipt: FiscalReceipt | null = found.receipt;
-  void [createdAt, status, unknownStatus, receipt];
+  consume(createdAt, status, unknownStatus, receipt);
 });
 // A missing split throws split_not_found, so get resolves exactly a split, never null.
 const getResolvesSplit: IsEqual<Awaited<ReturnType<PaylovClient['splits']['get']>>, Split> = true;
-void getResolvesSplit;
+consume(getResolvesSplit);

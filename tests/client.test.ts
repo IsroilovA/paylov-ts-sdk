@@ -181,7 +181,7 @@ describe('PaylovClient configuration', () => {
 
   it('does no I/O on construction', () => {
     const fetchImpl = createFakeFetch([]);
-    void new PaylovClient({ ...VALID, fetch: fetchImpl });
+    expect(new PaylovClient({ ...VALID, fetch: fetchImpl })).toBeInstanceOf(PaylovClient);
     expect(fetchImpl.calls).toHaveLength(0);
   });
 });

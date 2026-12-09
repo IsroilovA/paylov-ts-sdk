@@ -12,7 +12,7 @@ import {
   type PaylovClient,
   type TransactionReference,
 } from '../../src/index.js';
-import type { IsEqual } from './exact.js';
+import { consume, type IsEqual } from './exact.js';
 
 declare const client: PaylovClient;
 
@@ -33,9 +33,9 @@ async function storeHold(): Promise<void> {
   const hold = await client.holds.create(create);
   const deadline: Date = hold.clientCaptureDeadline;
   const durationMinutes: number = hold.durationMinutes;
-  void [hold.transactionId, deadline, durationMinutes];
+  consume(hold.transactionId, deadline, durationMinutes);
 }
-void storeHold;
+consume(storeHold);
 
 declare const withoutExternalId: Omit<CreateHoldParams, 'externalId'>;
 // @ts-expect-error externalId is the reconciliation key and is required
@@ -75,35 +75,35 @@ const byTransactionId = {
 } satisfies GetHoldParams;
 const byExternalId = { externalId: 'booking-1' } satisfies GetHoldParams;
 const explicitUndefined: GetHoldParams = { ...byExternalId, transactionId: undefined };
-void explicitUndefined;
+consume(explicitUndefined);
 // @ts-expect-error exactly one identifier
 const both: GetHoldParams = { ...byTransactionId, externalId: 'b' };
 // @ts-expect-error exactly one identifier
 const neither: GetHoldParams = {};
-void both;
-void neither;
+consume(both);
+consume(neither);
 
 async function reconcile(): Promise<void> {
   const hold: Hold = await client.holds.get({ externalId: 'booking-1' });
   const status: HoldStatus = hold.status;
   const settled: boolean = status === 'captured' || status === 'released';
-  void [status === 'held', settled];
+  consume(status === 'held', settled);
   const unknownStatus: HoldStatus = 'expired';
   const capturedAt: Date | null = hold.capturedAt;
   const releasedAt: Date | null = hold.releasedAt;
   const amountTiyin: number = hold.amountTiyin;
   const serviceId: string = hold.serviceId;
-  void [status, unknownStatus, capturedAt, releasedAt, amountTiyin, serviceId];
+  consume(status, unknownStatus, capturedAt, releasedAt, amountTiyin, serviceId);
 }
-void reconcile;
+consume(reconcile);
 // A miss throws, so get resolves exactly a hold, never null.
 const getResolvesHold: IsEqual<Awaited<ReturnType<PaylovClient['holds']['get']>>, Hold> = true;
-void getResolvesHold;
+consume(getResolvesHold);
 
 declare const read: Hold;
 declare const deadline: Date;
 const state = readHoldState({ hold: read, clientCaptureDeadline: deadline, now: deadline });
-void state;
+consume(state);
 // @ts-expect-error a missing hold is a transaction_not_found error, never a null read
 void readHoldState({ hold: null, clientCaptureDeadline: deadline, now: deadline });
 const at = { clientCaptureDeadline: deadline, now: deadline };

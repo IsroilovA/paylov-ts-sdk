@@ -9,7 +9,7 @@ import {
   type TransactionPage,
   type TransactionStatus,
 } from '../../src/index.js';
-import type { IsEqual } from './exact.js';
+import { consume, type IsEqual } from './exact.js';
 
 declare const client: PaylovClient;
 const transactionId = '5eed0000-0000-4000-8000-000000000001';
@@ -24,30 +24,30 @@ const transaction: Transaction = await client.transactions.get({ transactionId }
   const cancelledAt: Date | null = transaction.cancelledAt;
   const receipts: readonly FiscalReceiptSummary[] = transaction.fiscalReceipts;
   const declineCode: string | null = transaction.declineCode;
-  void [known, passthrough, at, cancelledAt, receipts, declineCode];
+  consume(known, passthrough, at, cancelledAt, receipts, declineCode);
   // @ts-expect-error the cardholder name is withheld
-  void transaction.owner;
+  consume(transaction.owner);
   // @ts-expect-error the float SUM amount is withheld; read amountTiyin
-  void transaction.amount;
+  consume(transaction.amount);
   // @ts-expect-error REST reads return the merchant account as {}, so it is withheld
-  void transaction.account;
+  consume(transaction.account);
   const receiptAt: Date | undefined = receipts[0]?.issuedAt;
-  void receiptAt;
+  consume(receiptAt);
   // @ts-expect-error the receipt time is a Date, not raw text
-  void receipts[0]?.issuedAtRaw;
+  consume(receipts[0]?.issuedAtRaw);
 }
 // A miss throws, so get resolves exactly a transaction, never null.
 const getResolvesTransaction: IsEqual<
   Awaited<ReturnType<PaylovClient['transactions']['get']>>,
   Transaction
 > = true;
-void getResolvesTransaction;
+consume(getResolvesTransaction);
 // @ts-expect-error get needs a transactionId
 void client.transactions.get({});
 
 const firstPage: TransactionPage = await client.transactions.list();
 const total: number = firstPage.total;
-void total;
+consume(total);
 void client.transactions.list({ fromDate: '2026-11-01', toDate: '2026-11-30', page: 2 });
 // @ts-expect-error dates are YYYY-MM-DD strings
 void client.transactions.list({ fromDate: new Date() });
@@ -56,13 +56,13 @@ void client.transactions.list({ status: 'paid' });
 
 const range = { fromDate: '2026-11-01', toDate: '2026-11-30' } satisfies IterateTransactionsParams;
 const everyPaid: AsyncIterable<Transaction> = client.transactions.iterate(range);
-for await (const paid of client.transactions.iterate()) void paid.amountTiyin;
-void everyPaid;
+for await (const paid of client.transactions.iterate()) consume(paid.amountTiyin);
+consume(everyPaid);
 // @ts-expect-error iterate requests every page itself; it takes no page
 void client.transactions.iterate({ ...range, page: 2 });
 
 const rrn: string = await client.transactions.getRrn({ transactionId });
-void rrn;
+consume(rrn);
 
 void readRefundState({ transaction });
 void readRefundState({ transaction, isCaptured: true });

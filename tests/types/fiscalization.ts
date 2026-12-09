@@ -11,6 +11,7 @@ import {
   type GetFiscalReceiptParams,
   type RegisterFiscalReceiptParams,
 } from '../../src/index.js';
+import { consume } from './exact.js';
 
 declare const client: PaylovClient;
 declare const item: FiscalReceiptItem;
@@ -26,7 +27,7 @@ const cash: RegisterFiscalReceiptParams = {
 };
 // @ts-expect-error a receipt needs its card payment
 const withoutPayment: RegisterFiscalReceiptParams = { items: [item] };
-void [card, cash, withoutPayment];
+consume(card, cash, withoutPayment);
 
 const getParams: GetFiscalReceiptParams = { transactionId, isRefund: true };
 const found: Promise<FiscalReceipt | null> = client.fiscalization.getReceipt(getParams);
@@ -35,7 +36,7 @@ void client.fiscalization.getReceipt({ externalId: 'cash-0001' });
 // @ts-expect-error a lookup needs the transactionId
 void client.fiscalization.getReceipt({ isRefund: false });
 // @ts-expect-error receipts registered elsewhere cannot be attached
-void client.fiscalization.attachReceipt;
+consume(client.fiscalization.attachReceipt);
 void found;
 
 const refunded: Promise<FiscalReceiptRefunded> = client.fiscalization.refundReceipt({
@@ -53,6 +54,6 @@ void client.fiscalization.checkActivityType({ ...checkParams, activityType: 3 })
 void check.then((result) => {
   const confirmed: boolean = result.isConfirmed;
   // @ts-expect-error isConfirmed is the answer for every type; there is no separate income flag
-  void result.incomeStatus;
+  consume(result.incomeStatus);
   return confirmed;
 });
