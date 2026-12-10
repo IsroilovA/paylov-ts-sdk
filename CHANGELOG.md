@@ -5,6 +5,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `PaylovClient.getAuthState()` returns `PaylovAuthState` without I/O: `ok`, `locked` with the
+  rejected password grant's error, or `rate_limited` until a token-endpoint 429's delay passes.
+- `PaylovLogger.onAuthStateChange` is called when the client becomes `locked` or `rate_limited`.
+
 ### Changed
 
 - `PaylovClient` and `PaylovOnboarding` accept a plain `http` `baseUrl` on a loopback host

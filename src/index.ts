@@ -35,6 +35,7 @@ export type { FiscalReceiptItem, FiscalReceiptItemBase } from './shared/receiptI
 export type { TransactionReference } from './shared/transactions.js';
 export type {
   FetchLike,
+  PaylovAuthState,
   PaylovCallOptions,
   PaylovHttpMethod,
   PaylovJsonObject,

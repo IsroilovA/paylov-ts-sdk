@@ -87,12 +87,32 @@ try {
   with `invalid_grant` at HTTP 401 falls back to one password grant; no other refresh failure does.
 - **Locked client.** Only an `invalid_grant` at HTTP 401 from the password grant locks the client:
   later calls rethrow it without I/O, because repeated failed logins can lock the merchant account.
-  Fix the credentials or account, then construct a new client.
+  `getAuthState()` then returns `{ kind: 'locked', error }`. Fix the credentials or account, then
+  construct a new client.
 - **Token rate limit.** After any HTTP 429 from the token endpoint (about 10 grants per minute on
   the development gateway), whatever its body, calls rethrow it without I/O until
-  `retryAfterSeconds` has passed, or 60 s when the 429 carries no usable delay. A 429 is never a
-  credential verdict: it neither locks the client nor makes a rejected refresh fall back to the
-  password.
+  `retryAfterSeconds` has passed, or 60 s when the 429 carries no usable delay, and `getAuthState()`
+  returns `{ kind: 'rate_limited', until }`. A 429 is never a credential verdict: it neither locks
+  the client nor makes a rejected refresh fall back to the password.
+- **Auth state.** `getAuthState()` reads the state above without I/O; it is `ok` before the first
+  grant, and `close()` does not change it. `logger.onAuthStateChange` receives each change to
+  `locked` or `rate_limited`, after that token request's `onResponse`; the return to `ok` has no
+  event, because it happens by time alone. Report the state from a health check, and alert on the
+  event instead of classifying call errors. Pass this `logger` in the client config above:
+
+  ```ts
+  import type { PaylovLogger } from '@isroilov_an/paylov';
+
+  const logger: PaylovLogger = {
+    onAuthStateChange: (state) => {
+      if (state.kind === 'locked')
+        alertOperators('Paylov credentials rejected', state.error.toJSON());
+    },
+  };
+
+  app.get('/health', () => ({ paylov: paylov.getAuthState().kind }));
+  ```
+
 - **Redirects** are not followed.
 - **Logger.** `onRequest` and `onResponse` receive metadata for every attempt, token requests and
   the revocation in `close()` included; `onResponse` reports a response that broke the endpoint's

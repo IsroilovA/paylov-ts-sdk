@@ -17,6 +17,7 @@ import {
   type FiscalizationResource,
   type FiscalReceiptItem,
   type GatewayResource,
+  type PaylovAuthState,
   type HoldsResource,
   type PaylovCallOptions,
   type PaylovClientConfig,
@@ -80,6 +81,13 @@ consume(new PaylovClient({ ...config, maxRetries: 3 }));
 // @ts-expect-error call options carry only an AbortSignal
 void client.close({ signal: 'soon' });
 
+// Auth state
+const authState: PaylovAuthState = client.getAuthState();
+if (authState.kind === 'locked') consume(authState.error.code);
+if (authState.kind === 'rate_limited') consume(authState.until.getTime());
+// @ts-expect-error the ok state carries nothing
+consume(authState.error);
+
 const transport: PaylovTransportConfig = config;
 consume(transport);
 
@@ -124,6 +132,10 @@ const logger: PaylovLogger = {
   onResponse: (event: PaylovLoggerResponseEvent) => {
     consume(event.httpStatus);
     return Promise.resolve();
+  },
+  onAuthStateChange: (state) => {
+    // @ts-expect-error a change is never to ok
+    if (state.kind === 'ok') consume(state);
   },
 };
 consume(logger);

@@ -209,6 +209,27 @@ describe('PaylovClient.close', () => {
   });
 });
 
+describe('PaylovClient.getAuthState', () => {
+  it('reports the lock to the state and the logger without I/O or secrets', async () => {
+    const fake = new PaylovFakeGateway();
+    const changes: unknown[] = [];
+    const paylov = new PaylovClient({
+      ...fake.clientConfig,
+      logger: { onAuthStateChange: (state) => void changes.push(state) },
+    });
+    expect(paylov.getAuthState()).toEqual({ kind: 'ok' });
+    fake.token.fail('invalid_grant', { grant: 'password' });
+
+    const error = await captureAsync(paylov.gateway.listBanks());
+    const state = paylov.getAuthState();
+    expect(state).toEqual({ kind: 'locked', error });
+    expect(changes).toEqual([state]);
+    expect(fake.token.requests).toHaveLength(1);
+    expectNoSecretLeak(state, [fake.clientConfig.password, fake.clientConfig.consumerSecret]);
+    fake.assertDone();
+  });
+});
+
 const ID = '5eed0000-0000-4000-8000-000000000001';
 const PINFL = '88888888888888';
 const RECEIPT_ITEM = {

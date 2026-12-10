@@ -15,7 +15,14 @@ import {
 import { abortedError, isPaylovApiError, PaylovApiError, PaylovProtocolError } from './errors.js';
 import { endpointName } from './endpoint.js';
 import { untilAborted, type ClientLifecycle } from './lifecycle.js';
-import type { AuthorizationContext, AuthProvider, HttpClient } from './types.js';
+import { callHookSafely } from './http.js';
+import type {
+  AuthorizationContext,
+  AuthProvider,
+  HttpClient,
+  PaylovAuthState,
+  PaylovLogger,
+} from './types.js';
 
 export const ENDPOINTS = {
   token: { method: 'POST', route: '/merchant/oauth2/token/', shape: 'flat', effect: 'write' },
@@ -25,6 +32,7 @@ const REVOKE_ENDPOINT = endpointName(ENDPOINTS.revoke);
 const REFRESH_MARGIN_MS = 60_000;
 /** Used when a token-endpoint 429 carries no usable `Retry-After` delay. */
 const DEFAULT_COOL_DOWN_SECONDS = 60;
+const OK: PaylovAuthState = { kind: 'ok' };
 
 interface TokenManagerConfig {
   /** A transport with neither an `AuthProvider` nor the lifecycle: revoke must run after close. */
@@ -34,6 +42,7 @@ interface TokenManagerConfig {
   readonly consumerSecret: string;
   readonly username: string;
   readonly password: string;
+  readonly logger?: PaylovLogger | undefined;
   /** Test seam for deterministic expiry and cool-down; not in the public client config. */
   readonly now?: () => number;
 }
@@ -160,6 +169,17 @@ export class TokenManager implements AuthProvider {
     return await this.#sharedGrant();
   }
 
+  /** No I/O: what the next `authorize()` would meet, by the same precedence. */
+  state(): PaylovAuthState {
+    const error = this.#rejectedPassword;
+    if (error !== undefined) return { kind: 'locked', error };
+    const coolDown = this.#coolDown;
+    if (coolDown !== undefined && this.#now() < coolDown.until) {
+      return { kind: 'rate_limited', until: new Date(coolDown.until) };
+    }
+    return OK;
+  }
+
   /** Expires only the access token of that generation, keeping the cheaper refresh grant. */
   invalidate(generation: number): void {
     const tokens = this.#tokens;
@@ -213,7 +233,7 @@ export class TokenManager implements AuthProvider {
         password: this.#config.password,
       });
     } catch (error) {
-      if (isRejectedGrant(error)) this.#rejectedPassword = error;
+      if (isRejectedGrant(error)) this.#lock(error);
       throw error;
     }
   }
@@ -238,9 +258,23 @@ export class TokenManager implements AuthProvider {
     return this.#context(tokens);
   }
 
+  #lock(error: PaylovApiError): void {
+    this.#rejectedPassword = error;
+    this.#announce({ kind: 'locked', error });
+  }
+
   #startCoolDown(error: PaylovApiError | PaylovProtocolError): void {
     const seconds = error.retryAfterSeconds ?? DEFAULT_COOL_DOWN_SECONDS;
-    this.#coolDown = { until: this.#now() + seconds * 1000, error };
+    const until = this.#now() + seconds * 1000;
+    this.#coolDown = { until, error };
+    this.#announce({ kind: 'rate_limited', until: new Date(until) });
+  }
+
+  #announce(state: Exclude<PaylovAuthState, { readonly kind: 'ok' }>): void {
+    const logger = this.#config.logger;
+    if (logger?.onAuthStateChange !== undefined) {
+      callHookSafely(() => logger.onAuthStateChange?.(state));
+    }
   }
 
   async #closeAndRevoke(): Promise<void> {

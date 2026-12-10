@@ -2,6 +2,7 @@
 
 import type { Decoder } from './decoding.js';
 import type { PaylovErrorCode } from './errorCodes.js';
+import type { PaylovApiError } from './errors.js';
 
 /** Per-call options accepted by every SDK method that performs I/O. */
 export interface PaylovCallOptions {
@@ -58,10 +59,32 @@ export interface PaylovLoggerResponseEvent extends PaylovLoggerRequestEvent {
   readonly errorCode?: PaylovErrorCode;
 }
 
+/**
+ * Whether `PaylovClient` can obtain tokens, read without I/O through `getAuthState()`:
+ * - `ok`: calls may request tokens, before the first grant too.
+ * - `locked`: the password grant was rejected with `invalid_grant` at HTTP 401; every call
+ *   rethrows `error` without I/O for the rest of the client's life.
+ * - `rate_limited`: the token endpoint answered HTTP 429; calls that need a token rethrow that
+ *   429 without I/O until `until`, then the state is `ok` again.
+ */
+export type PaylovAuthState =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'locked'; readonly error: PaylovApiError }
+  | { readonly kind: 'rate_limited'; readonly until: Date };
+
 /** Metadata-only observability. Hook failures are discarded and async hooks are not awaited. */
 export interface PaylovLogger {
   onRequest?(event: PaylovLoggerRequestEvent): void | Promise<void>;
   onResponse?(event: PaylovLoggerResponseEvent): void | Promise<void>;
+  /**
+   * Called once when `PaylovClient` becomes `locked`, and once per token-endpoint 429 that starts a
+   * `rate_limited` period. Not called when that period ends: it ends by time alone, without I/O.
+   * The token request's `onResponse` comes first, but it cannot tell a rejected password grant,
+   * which locks, from a rejected refresh, which falls back to the password grant.
+   */
+  onAuthStateChange?(
+    state: Exclude<PaylovAuthState, { readonly kind: 'ok' }>,
+  ): void | Promise<void>;
 }
 
 /** The transport options every network surface's configuration shares. */

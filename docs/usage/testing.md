@@ -121,7 +121,7 @@ password grant or the refresh; `fake.token.requests` lists the grant of each tok
 
 ```ts
 fake.token.fail('invalid_grant', { grant: 'refresh_token' }); // falls back to one password grant
-fake.token.fail('invalid_grant', { grant: 'password' }); // locks the client
+fake.token.fail('invalid_grant', { grant: 'password' }); // locks the client: getAuthState().kind === 'locked'
 fake.token.fail('rate_limit_exceeded', { retryAfterSeconds: 48 }); // HTTP 429 with Retry-After
 ```
 

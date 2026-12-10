@@ -13,6 +13,7 @@ import { ClientLifecycle } from '../../src/core/lifecycle.js';
 import type {
   FetchLike,
   HttpClient,
+  PaylovAuthState,
   PaylovLogger,
   PaylovLoggerResponseEvent,
 } from '../../src/core/types.js';
@@ -111,6 +112,7 @@ function setup(script: FakeResponseSpec[], logger: PaylovLogger = {}): Harness {
     consumerSecret: CONSUMER_SECRET,
     username: USERNAME,
     password: PASSWORD,
+    logger,
     now: () => clock.value,
   });
   const http = createHttpClient({ ...transport, auth: manager, lifecycle });
@@ -575,6 +577,76 @@ describe('a rate-limited invalid_grant', () => {
     clock.value += 1;
     await expect(header(manager)).resolves.toBe(`Bearer ${PASSWORD_TOKEN.access_token}`);
     expect(fetchImpl.calls.map(grantTypeOf)).toEqual(['password', 'password']);
+  });
+});
+
+function recordingLogger(): {
+  readonly logger: PaylovLogger;
+  readonly changes: PaylovAuthState[];
+} {
+  const changes: PaylovAuthState[] = [];
+  return { logger: { onAuthStateChange: (state) => void changes.push(state) }, changes };
+}
+
+describe('auth state', () => {
+  it('is ok before the first grant and after a refresh falls back to the password', async () => {
+    const { logger, changes } = recordingLogger();
+    const { manager, fetchImpl, clock } = setup([LOGIN, REFRESH_REJECTED, LOGIN], logger);
+    expect(manager.state()).toEqual({ kind: 'ok' });
+    expect(fetchImpl.calls).toHaveLength(0);
+    await header(manager);
+    clock.value += ACCESS_LIFETIME_MS;
+    await header(manager);
+    expect(manager.state()).toEqual({ kind: 'ok' });
+    expect(changes).toEqual([]);
+  });
+
+  it('reports the lock once, with the error later calls rethrow, through close', async () => {
+    const { logger, changes } = recordingLogger();
+    const { manager, fetchImpl } = setup([BAD_PASSWORD], logger);
+    const error = await expectApiError(header(manager), { code: 'invalid_grant', httpStatus: 401 });
+    expect(manager.state()).toEqual({ kind: 'locked', error });
+    await expect(header(manager)).rejects.toBe(error);
+    expect(changes).toEqual([{ kind: 'locked', error }]);
+    await manager.close();
+    expect(manager.state()).toEqual({ kind: 'locked', error });
+    expect(fetchImpl.calls).toHaveLength(1);
+    expectNoSecrets(manager.state());
+  });
+
+  it('reports a 429 until its delay passes, then ok without an event or I/O', async () => {
+    const { logger, changes } = recordingLogger();
+    const { manager, fetchImpl, clock } = setup([RATE_LIMITED], logger);
+    const startedAt = clock.value;
+    await expectApiError(header(manager), { code: 'rate_limit_exceeded', httpStatus: 429 });
+    const until = new Date(startedAt + 48_000);
+    expect(manager.state()).toEqual({ kind: 'rate_limited', until });
+    clock.value += 47_999;
+    await captureAsync(header(manager));
+    expect(manager.state()).toEqual({ kind: 'rate_limited', until });
+    clock.value += 1;
+    expect(manager.state()).toEqual({ kind: 'ok' });
+    expect(changes).toEqual([{ kind: 'rate_limited', until }]);
+    expect(fetchImpl.calls).toHaveLength(1);
+  });
+
+  it('reports a rate-limited invalid_grant as rate_limited, not locked', async () => {
+    const { manager, clock } = setup([RATE_LIMITED_GRANT]);
+    await captureAsync(header(manager));
+    expect(manager.state()).toEqual({
+      kind: 'rate_limited',
+      until: new Date(clock.value + 60_000),
+    });
+  });
+
+  it('locks even when the hook throws', async () => {
+    const { manager } = setup([BAD_PASSWORD], {
+      onAuthStateChange: () => {
+        throw new Error('hook failure');
+      },
+    });
+    await captureAsync(header(manager));
+    expect(manager.state()).toMatchObject({ kind: 'locked' });
   });
 });
 

@@ -5,7 +5,7 @@ import { createHttpClient } from './core/http.js';
 import { ClientLifecycle } from './core/lifecycle.js';
 import { readCallSignal, readConfig, type Params } from './core/params.js';
 import { isClock, readClock, systemClock, type Clock } from './core/time.js';
-import type { PaylovCallOptions, PaylovTransportConfig } from './core/types.js';
+import type { PaylovAuthState, PaylovCallOptions, PaylovTransportConfig } from './core/types.js';
 import { createCardsResource, type CardsResource } from './cards/resource.js';
 import {
   createFiscalizationResource,
@@ -132,6 +132,7 @@ export class PaylovClient {
       consumerSecret: params.string('consumerSecret'),
       username: params.string('username'),
       password: params.string('password'),
+      logger: transport.logger,
       now: () => readClock(clock, 'PaylovClient'),
     });
     const http = createHttpClient({ ...transport, lifecycle, auth: this.#auth });
@@ -145,6 +146,23 @@ export class PaylovClient {
     this.splits = createSplitsResource(http);
     this.fiscalization = createFiscalizationResource(http);
     this.subMerchants = createSubMerchantsResource(http);
+  }
+
+  /**
+   * Whether the client can obtain tokens, without I/O and without any token or credential: `ok`,
+   * `locked` after the password grant is rejected with `invalid_grant` at HTTP 401, or
+   * `rate_limited` until a token-endpoint 429's delay passes. `close()` does not change it. Pair it
+   * with `logger.onAuthStateChange` to alert without polling. See docs/usage/setup.md.
+   *
+   * @throws {@link PaylovInputError} `sdk_config_error` when the configured `now` returns no
+   * valid `Date`.
+   *
+   * @example
+   * const auth = paylov.getAuthState();
+   * if (auth.kind === 'locked') alertOperators('Paylov credentials rejected', auth.error.toJSON());
+   */
+  getAuthState(): PaylovAuthState {
+    return this.#auth.state();
   }
 
   /**

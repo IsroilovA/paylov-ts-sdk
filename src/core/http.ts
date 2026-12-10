@@ -66,7 +66,7 @@ function noop(): void {
 }
 
 /** A logger, sync or async, must never delay or fail a request. */
-function callHookSafely(run: () => void | Promise<void>): void {
+export function callHookSafely(run: () => void | Promise<void>): void {
   void Promise.try(run).catch(noop);
 }
 
