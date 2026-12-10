@@ -7,7 +7,8 @@
 - TypeScript `moduleResolution` `node16`, `nodenext` or `bundler`.
 - Four credentials (`consumerKey`, `consumerSecret`, `username`, `password`), issued once through
   [onboarding](onboarding.md) and activated by Paylov. Keep them in a secret manager.
-- Paylov allowlists source networks: ask it to allow each egress IP that calls the gateway.
+- Production allowlists source networks: ask Paylov to allow each egress IP that calls
+  `https://gw2.paylov.uz`. This guide assumes the development gateway has no IP allowlist.
 
 ## Create the client
 
@@ -48,9 +49,9 @@ export const paylov = new PaylovClient({
 
 ## Check your sandbox setup
 
-Run once from an allowlisted network with your DEV credentials and
-`PAYLOV_BASE_URL=https://dev.gw.paylov.uz`. `getStatus` proves only that the gateway answers;
-`listBanks` also proves the credentials. Report the count, never tokens or bodies.
+Run once with your DEV credentials and `PAYLOV_BASE_URL=https://dev.gw.paylov.uz`. `getStatus`
+proves only that the gateway answers; `listBanks` also proves the credentials. Report the count,
+never tokens or bodies.
 
 ```ts
 try {

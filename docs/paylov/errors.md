@@ -132,16 +132,16 @@ HTTP status is 400 unless stated. D-only codes are unobserved on DEV.
 
 ### Credentials and access
 
-| Code                     | HTTP            | Meaning / endpoint triggers                                                                  | Grade                                                             |
-| ------------------------ | --------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `invalid_grant`          | 401             | [Token failures](authentication.md#token-failures)                                           | W (c003–c006, c010, c370, c371); activation, allowlist and lock D |
-| `invalid_client`         | 401             | [Token failures](authentication.md#token-failures)                                           | W (c499)                                                          |
-| `invalid_request`        | 400             | [Token failures](authentication.md#token-failures)                                           | W (c007, c011, c362)                                              |
-| `unsupported_grant_type` | 400             | [Token failures](authentication.md#token-failures)                                           | W (c008)                                                          |
-| `invalid_token`          | 400             | [Revocation](authentication.md#revoke-tokens)                                                | W (c375, c378, c380, c388)                                        |
-| `invalid_or_expired`     | 400             | [Onboarding](authentication.md#onboarding)                                                   | W (c365)                                                          |
-| `permission_denied`      | 401 / 400 / 403 | [Status-dependent](#http-status)                                                             | W (c015, c064, c294)                                              |
-| `ip_not_allowed`         | 403             | The caller IP is not allowlisted; the token endpoint reports this as `invalid_grant` instead | D                                                                 |
+| Code                     | HTTP            | Meaning / endpoint triggers                                                                                  | Grade                                                             |
+| ------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `invalid_grant`          | 401             | [Token failures](authentication.md#token-failures)                                                           | W (c003–c006, c010, c370, c371); activation, allowlist and lock D |
+| `invalid_client`         | 401             | [Token failures](authentication.md#token-failures)                                                           | W (c499)                                                          |
+| `invalid_request`        | 400             | [Token failures](authentication.md#token-failures)                                                           | W (c007, c011, c362)                                              |
+| `unsupported_grant_type` | 400             | [Token failures](authentication.md#token-failures)                                                           | W (c008)                                                          |
+| `invalid_token`          | 400             | [Revocation](authentication.md#revoke-tokens)                                                                | W (c375, c378, c380, c388)                                        |
+| `invalid_or_expired`     | 400             | [Onboarding](authentication.md#onboarding)                                                                   | W (c365)                                                          |
+| `permission_denied`      | 401 / 400 / 403 | [Status-dependent](#http-status)                                                                             | W (c015, c064, c294)                                              |
+| `ip_not_allowed`         | 403             | The caller IP is not on the production allowlist; the token endpoint reports this as `invalid_grant` instead | D                                                                 |
 
 ### Request validation
 

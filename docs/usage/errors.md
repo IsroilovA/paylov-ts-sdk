@@ -69,9 +69,9 @@ Each method's JSDoc names the codes worth branching on.
 ### Credentials and access
 
 - `invalid_grant`: wrong username, password or consumer credentials, an account Paylov has not
-  activated, an IP outside the allowlist, or a locked account. At HTTP 401 from the password grant
-  it locks the client ([setup.md](setup.md#runtime-behavior)); a refresh rejected that way falls
-  back to one password grant first. A 429 never locks the client.
+  activated, an IP outside the production allowlist, or a locked account. At HTTP 401 from the
+  password grant it locks the client ([setup.md](setup.md#runtime-behavior)); a refresh rejected
+  that way falls back to one password grant first. A 429 never locks the client.
 - `permission_denied`: the feature is not enabled for the merchant (HTTP 400 or 403), or, at HTTP
   401, the gateway refused the token. The SDK replays a 401 once with a new token, or with the newer
   one a concurrent grant already supplied; a 401 that persists reaches you. Ask Paylov.

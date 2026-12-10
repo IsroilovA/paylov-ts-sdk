@@ -11,6 +11,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`localhost`, `127.0.0.0/8` or `[::1]`), so a local `startGatewaySimulator` runs without TLS.
   Every other host still requires `https`; the rejection message is now
   `baseUrl must use https unless the host is loopback`.
+- Documented that only production allowlists source networks; the development gateway needs no
+  egress IP allowlisting.
 
 ## [0.0.9] - 2026-11-27
 

@@ -28,9 +28,9 @@ Paylov for revocation (D).
 5. Revocation targets an access token only; DEV acknowledges it without stopping access
    ([revoke](#revoke-tokens)).
 
-Activation, allowlist and account-lock failures need Paylov; wrong credentials need correction; a
-429 carries its retry delay ([token failures](#token-failures)). Repeated failed password grants
-lock the account at an undocumented threshold (D).
+Activation, production allowlist and account-lock failures need Paylov; wrong credentials need
+correction; a 429 carries its retry delay ([token failures](#token-failures)). Repeated failed
+password grants lock the account at an undocumented threshold (D).
 
 ## Onboarding
 
@@ -137,7 +137,7 @@ All token failures are enveloped (W c003–c013).
 | 401  | `invalid_grant`          | Invalid consumer secret                         | Wrong consumer secret                                                                                                  | W (c005)       |
 | 401  | `invalid_grant`          | Invalid consumer key                            | Unknown consumer key, on the password grant                                                                            | W (c006)       |
 | 401  | `invalid_grant`          | this account not activated                      | Paylov has not activated the account                                                                                   | D              |
-| 401  | `invalid_grant`          | IP address not in whitelist                     | Source IP not allowlisted                                                                                              | D              |
+| 401  | `invalid_grant`          | IP address not in whitelist                     | Source IP not allowlisted; only production allowlists source IPs (M 2026-12-10)                                        | D              |
 | 401  | `invalid_grant`          | User account is locked                          | Too many failed password attempts                                                                                      | D              |
 | 401  | `invalid_grant`          | Invalid refresh token                           | Unknown refresh token                                                                                                  | W (c010)       |
 | 401  | `invalid_grant`          | Refresh token invalid or expired                | Rotated (already used) refresh token                                                                                   | W (c370)       |

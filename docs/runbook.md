@@ -17,15 +17,15 @@ Use the Node version from `package.json` and run `npm ci`.
 3. Store all four credentials in the team secret store; never commit them.
 4. Ask Paylov to register the webhook URLs and their Basic credentials. Callback verification needs
    a registered sandbox receiver URL.
-5. Confirm the machine reaches `dev.gw.paylov.uz:443`; otherwise ask Paylov to allowlist its egress
-   IP.
+5. Confirm the machine reaches `dev.gw.paylov.uz:443`. DEV has no source-IP allowlist, so do not ask
+   Paylov to allowlist the machine.
 
 ## Live sandbox suite
 
 `npm run test:live` runs `tests/live/` against the DEV sandbox through the package entry point;
 `npm test` and CI never run it. [tests/helpers/live.ts](../tests/helpers/live.ts) owns the gates and
 what each enables; [sandboxConfig.mjs](../scripts/sandboxConfig.mjs) owns credential loading and the
-DEV host allowlist. Variables:
+live-suite host allowlist, which refuses every host but DEV. Variables:
 
 - always: `PAYLOV_LIVE=1`, `PAYLOV_BASE_URL=https://dev.gw.paylov.uz`, `PAYLOV_CONSUMER_KEY`,
   `PAYLOV_CONSUMER_SECRET`, `PAYLOV_USERNAME`, `PAYLOV_PASSWORD`;

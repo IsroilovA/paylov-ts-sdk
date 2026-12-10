@@ -26,8 +26,8 @@ Unofficial server-side TypeScript SDK for the [Paylov](https://paylov.uz) paymen
 npm install @isroilov_an/paylov
 ```
 
-Paylov issues the API credentials and allowlists the networks that may call the gateway; see
-[Setup](docs/usage/setup.md).
+Paylov issues the API credentials and, for production, allowlists the networks that may call the
+gateway; see [Setup](docs/usage/setup.md).
 
 ## Quickstart
 

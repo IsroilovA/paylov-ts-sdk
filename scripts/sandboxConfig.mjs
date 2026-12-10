@@ -1,4 +1,7 @@
-/** Environment loading and the DEV allowlist shared by the live suite and the probes. */
+/**
+ * Environment loading and the host allowlist, which admits only the DEV gateway, shared by the live
+ * suite and the probes.
+ */
 
 export const SANDBOX_HOST = 'dev.gw.paylov.uz';
 export const SANDBOX_GRAPHQL_URL = 'https://dev.app.paylov.uz/graphql/';
