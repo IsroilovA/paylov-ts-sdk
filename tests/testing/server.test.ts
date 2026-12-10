@@ -64,8 +64,13 @@ async function start(options: PaylovSimulatorOptions = {}): Promise<PaylovSimula
   return simulator;
 }
 
-/** A process's own client: the SDK keeps its https `baseUrl`, the helper reaches the simulator. */
-function clientOf(simulator: PaylovSimulator, ca?: string): PaylovClient {
+/** A process's own client, reaching the plain-HTTP simulator directly through its loopback url. */
+function clientOf(simulator: PaylovSimulator): PaylovClient {
+  return new PaylovClient({ ...CREDENTIALS, baseUrl: simulator.url });
+}
+
+/** A client of a TLS simulator: the helper trusts `ca`, which the platform fetch cannot. */
+function tlsClientOf(simulator: PaylovSimulator, ca?: string): PaylovClient {
   const config: PaylovClientConfig = {
     ...CREDENTIALS,
     baseUrl: 'https://localhost',
@@ -423,11 +428,11 @@ describe('the gateway simulator server', () => {
     const simulator = await start({ tls: { cert, key: readFileSync(keyFile, 'utf8') } });
     expect(simulator.url).toBe(`https://127.0.0.1:${simulator.port}`);
 
-    const paylov = clientOf(simulator, cert);
+    const paylov = tlsClientOf(simulator, cert);
     const cardId = await bindCard(paylov);
     expect(await paylov.cards.get({ cardId })).toMatchObject({ cardId, userId: USER });
     // Without trusting the certificate the request fails.
-    const untrusting = clientOf(simulator);
+    const untrusting = tlsClientOf(simulator);
     await expect(untrusting.cards.get({ cardId })).rejects.toMatchObject({
       code: 'sdk_network_error',
     });

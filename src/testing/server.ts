@@ -67,12 +67,15 @@ export interface PaylovSimulatorTls {
 export interface PaylovSimulatorOptions extends PaylovSimulationOptions {
   /** Default `0`: a free port, which `url` reports. */
   readonly port?: number;
-  /** Default `'127.0.0.1'`. */
+  /**
+   * Default `'127.0.0.1'`. Without `tls`, keep it a loopback address so clients can use the
+   * plain-HTTP `url` directly: the SDK accepts an `http` `baseUrl` only on a loopback host.
+   */
   readonly host?: string;
   /**
    * Serve HTTPS with this certificate, which the client process must trust (for example through
-   * `NODE_EXTRA_CA_CERTS`). Without it the simulator serves plain HTTP, for a TLS-terminating
-   * proxy in front of it: the SDK accepts only an `https` `baseUrl`.
+   * `NODE_EXTRA_CA_CERTS`). Without it the simulator serves plain HTTP, which a client reaches
+   * directly on a loopback host, or through a TLS-terminating proxy from anywhere else.
    */
   readonly tls?: PaylovSimulatorTls;
   /**
@@ -332,9 +335,9 @@ function readNetwork(options: PaylovSimulatorOptions): { port: number; host: str
  * @example
  * import { startGatewaySimulator } from '@isroilov_an/paylov/testing';
  *
+ * // Plain HTTP on 127.0.0.1: simulator.url is http://127.0.0.1:4010.
  * const simulator = await startGatewaySimulator({
  *   port: 4010,
- *   tls: { cert: await readFile(certFile, 'utf8'), key: await readFile(keyFile, 'utf8') },
  *   stateFile: '.paylov-simulator.json',
  *   refundWindowMinutes: 24 * 60,
  *   panCards: [{ cardNumber: testCardNumber, cardExpiry: testCardExpiry }],

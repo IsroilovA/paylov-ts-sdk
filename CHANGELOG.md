@@ -3,6 +3,15 @@
 Consumer-visible changes, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `PaylovClient` and `PaylovOnboarding` accept a plain `http` `baseUrl` on a loopback host
+  (`localhost`, `127.0.0.0/8` or `[::1]`), so a local `startGatewaySimulator` runs without TLS.
+  Every other host still requires `https`; the rejection message is now
+  `baseUrl must use https unless the host is loopback`.
+
 ## [0.0.9] - 2026-11-27
 
 ### Added

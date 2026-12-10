@@ -32,6 +32,8 @@ export const paylov = new PaylovClient({
 - `baseUrl` is a bare origin: development `https://dev.gw.paylov.uz`, production
   `https://gw2.paylov.uz`. The `.../merchant` URL the dashboard shows is rejected. Paylov does not
   document how production differs in test cards or limits.
+- `baseUrl` must use `https`. Plain `http` is accepted only on a loopback host (`localhost`,
+  `127.0.0.0/8` or `[::1]`), for a local [gateway simulator](testing.md#run-a-gateway-simulator).
 - Keep one long-lived client per credential set per process; tokens are not shared between
   processes.
 - Wrong credentials surface on the first authenticated call as `invalid_grant`

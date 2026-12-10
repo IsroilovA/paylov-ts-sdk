@@ -45,8 +45,9 @@ function readTransportConfig(config: Params): PaylovTransportConfig {
 /**
  * The transport of a network surface: its `baseUrl` origin and its transport options. Every path
  * starts with `/merchant/`, so a `.../merchant` base would request `/merchant/merchant/...`; every
- * call carries credentials, so cleartext is refused.
+ * call carries credentials, so cleartext is refused except on a loopback host, where it never leaves
+ * the machine.
  */
 export function readSurfaceTransport(config: Params): HttpClientConfig {
-  return { origin: config.httpsOrigin('baseUrl'), ...readTransportConfig(config) };
+  return { origin: config.origin('baseUrl'), ...readTransportConfig(config) };
 }

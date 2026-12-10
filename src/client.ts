@@ -22,7 +22,9 @@ import { createTransactionsResource, type TransactionsResource } from './transac
 export interface PaylovClientConfig extends PaylovTransportConfig {
   /**
    * Gateway origin with no path: DEV `https://dev.gw.paylov.uz`, PROD `https://gw2.paylov.uz`.
-   * Required, with no default. Must use `https`; a path, including `/merchant`, is rejected.
+   * Required, with no default. Must use `https`, except plain `http` on a loopback host
+   * (`localhost`, `127.0.0.0/8` or `[::1]`) for a local gateway simulator. A path, including
+   * `/merchant`, is rejected.
    */
   readonly baseUrl: string;
   readonly consumerKey: string;

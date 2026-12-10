@@ -6,8 +6,7 @@ Two doubles, imported only from tests, and a simulator for development environme
 - `PaylovFakeGateway` from `@isroilov_an/paylov/testing`, for code that meets SDK behavior: errors,
   `isPaylovOutcomeUnknown`, retries, timeouts, the token lifecycle and logger events.
 - `startGatewaySimulator` from `@isroilov_an/paylov/testing`, a persistent simulated gateway that
-  several processes reach over HTTPS through `baseUrl`
-  ([Run a gateway simulator](#run-a-gateway-simulator)).
+  several processes reach through `baseUrl` ([Run a gateway simulator](#run-a-gateway-simulator)).
 
 ## Stub the client
 
@@ -295,13 +294,10 @@ unscripted; token requests succeed for any credentials. Run it only in developme
 environments:
 
 ```ts
-import { readFile } from 'node:fs/promises';
 import { startGatewaySimulator } from '@isroilov_an/paylov/testing';
 
 const simulator = await startGatewaySimulator({
   port: 4010,
-  host: 'localhost',
-  tls: { cert: await readFile(certFile, 'utf8'), key: await readFile(keyFile, 'utf8') },
   stateFile: '.paylov-simulator.json',
   refundWindowMinutes: 24 * 60,
   refundReceiptDelaySeconds: 15,
@@ -311,14 +307,16 @@ const simulator = await startGatewaySimulator({
 });
 ```
 
-Each process then builds its client with `baseUrl: 'https://localhost:4010'` and its usual named
-credential variables. The SDK accepts only an `https` `baseUrl`, so the simulator either serves TLS
-itself or sits behind a TLS-terminating proxy:
+Each process then builds its client with `baseUrl: 'http://127.0.0.1:4010'` (`simulator.url`) and
+its usual named credential variables. The SDK accepts plain `http` only on a loopback host
+(`localhost`, `127.0.0.0/8` or `[::1]`), so choose the transport by where the clients run:
 
-- With `tls`, pass a certificate for the host in `baseUrl`, such as one `mkcert localhost` issues,
-  and start each client process with `NODE_EXTRA_CA_CERTS` naming the issuing CA.
-- Without `tls` it serves plain HTTP on `host` and `port`; put a proxy that terminates TLS in front
-  of it and point `baseUrl` at the proxy.
+- On the same machine, serve plain HTTP on the default `host` `127.0.0.1` and use `simulator.url` as
+  `baseUrl`. No certificate is needed.
+- From another host or container, `baseUrl` must use `https`. Either pass `tls` with a certificate
+  for the host in `baseUrl`, such as one `mkcert` issues, and start each client process with
+  `NODE_EXTRA_CA_CERTS` naming the issuing CA, or put a TLS-terminating proxy in front of the
+  plain-HTTP simulator and point `baseUrl` at the proxy.
 
 - The state file holds bound cards, transactions, holds, split shares and receipts. Full card
   numbers, OTPs and submitted receipt items stay out of the file. Every change is saved before its

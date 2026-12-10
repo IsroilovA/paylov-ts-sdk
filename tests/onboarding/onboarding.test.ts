@@ -178,11 +178,18 @@ describe('PaylovOnboarding configuration', () => {
     [{ baseUrl: 'http://dev.gw.paylov.uz' }, 'baseUrl', 'format'],
     [{ baseUrl: 'https://dev.gw.paylov.uz/merchant' }, 'baseUrl', 'format'],
     [{ baseUrl: BASE_URL, fetch: 'fetch' }, 'fetch', 'type'],
-  ] as const)('requires an https origin and a fetch function: %j', async (config, field, rule) => {
-    await expectInputError(() => new PaylovOnboarding(config as never), {
-      code: 'sdk_config_error',
-      field,
-      rule,
-    });
+  ] as const)(
+    'requires an https or loopback origin and a fetch function: %j',
+    async (config, field, rule) => {
+      await expectInputError(() => new PaylovOnboarding(config as never), {
+        code: 'sdk_config_error',
+        field,
+        rule,
+      });
+    },
+  );
+
+  it('accepts a cleartext loopback origin', () => {
+    expect(() => new PaylovOnboarding({ baseUrl: 'http://127.0.0.1:4010' })).not.toThrow();
   });
 });

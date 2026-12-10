@@ -2,7 +2,10 @@ import type { PaylovTransportConfig } from '../core/types.js';
 
 /** Configuration for `PaylovOnboarding`. It needs no credentials. */
 export interface PaylovOnboardingConfig extends PaylovTransportConfig {
-  /** Gateway origin with no path, e.g. `https://dev.gw.paylov.uz`. */
+  /**
+   * Gateway origin with no path, e.g. `https://dev.gw.paylov.uz`. Must use `https`, except plain
+   * `http` on a loopback host (`localhost`, `127.0.0.0/8` or `[::1]`).
+   */
   readonly baseUrl: string;
 }
 

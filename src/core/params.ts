@@ -32,10 +32,18 @@ export function everyLiteral<T extends string | number>(): <const L extends read
 }
 
 /**
- * The path of an https URL as supplied, before normalization can resolve `/merchant/..` or `/.`
- * away. A backslash counts as a separator, as the URL parser reads it.
+ * The path of an http or https URL as supplied, before normalization can resolve `/merchant/..`
+ * or `/.` away. A backslash counts as a separator, as the URL parser reads it.
  */
-const SUPPLIED_PATH = /^https:\/\/[^/\\?#]*(?<path>.*)$/isu;
+const SUPPLIED_PATH = /^https?:\/\/[^/\\?#]*(?<path>.*)$/isu;
+
+/**
+ * Parsed hostnames that always reach this machine: `localhost`, the whole IPv4 loopback block
+ * `127.0.0.0/8` and `[::1]`. The URL parser has already canonicalized the host, so `127.1` or
+ * `0x7f.1` arrive as dotted-decimal and `[0:0::1]` as `[::1]`, while a domain such as
+ * `127.0.0.1.nip.io` or `localhost.example.com` stays a name and fails the anchored match.
+ */
+const LOOPBACK_HOSTNAME = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/u;
 
 interface IntegerRange {
   readonly min: number;
@@ -105,11 +113,11 @@ export class Params {
   }
 
   /**
-   * A bare `https` origin, returned normalized. Credentials, a query, a fragment or a path are
-   * checked on the text as given, before normalization.
+   * A bare `https` origin, or an `http` one on a loopback host, returned normalized. Credentials,
+   * a query, a fragment or a path are checked on the text as given, before normalization.
    */
-  httpsOrigin(key: string): string {
-    return this.#checkHttpsOrigin(key, this.#required(key));
+  origin(key: string): string {
+    return this.#checkOrigin(key, this.#required(key));
   }
 
   /** A JSON snapshot of that field only. */
@@ -265,13 +273,15 @@ export class Params {
     return match;
   }
 
-  #checkHttpsOrigin(key: string, value: unknown): string {
+  #checkOrigin(key: string, value: unknown): string {
     const text = this.#checkString(key, value).trim();
     const url = URL.parse(text);
     if (url === null || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
       throw this.#error(key, 'format', 'must be an absolute https URL');
     }
-    if (url.protocol !== 'https:') throw this.#error(key, 'format', 'must use https');
+    if (url.protocol === 'http:' && !LOOPBACK_HOSTNAME.test(url.hostname)) {
+      throw this.#error(key, 'format', 'must use https unless the host is loopback');
+    }
     if (url.username !== '' || url.password !== '' || /[?#]/.test(text)) {
       throw this.#error(key, 'format', 'must not include credentials, a query or a fragment');
     }

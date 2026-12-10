@@ -56,7 +56,11 @@ describe('PaylovClient configuration', () => {
   it.each([
     ['not an absolute URL', 'api.paylov.uz', 'baseUrl must be an absolute https URL'],
     ['another scheme', 'ftp://api.paylov.uz', 'baseUrl must be an absolute https URL'],
-    ['cleartext http', 'http://dev.gw.paylov.uz', 'baseUrl must use https'],
+    [
+      'cleartext http',
+      'http://dev.gw.paylov.uz',
+      'baseUrl must use https unless the host is loopback',
+    ],
     ['a /merchant path', `${BASE_URL}/merchant`, 'baseUrl must be an origin without a path'],
     [
       'a path that resolves away',
