@@ -3,11 +3,18 @@
 import { configError } from './errors.js';
 import { isRecord } from './decoding.js';
 import { MAX_GET_RETRIES, type HttpClientConfig } from './http.js';
-import type { Params } from './params.js';
+import { everyLiteral, type Params } from './params.js';
 import type { FetchLike, PaylovLogger, PaylovTransportConfig } from './types.js';
 
 /** Node timers support at most a signed 32-bit millisecond delay. */
 const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/** Every hook, so a new one cannot be added without its check. */
+const LOGGER_HOOKS = everyLiteral<keyof PaylovLogger>()([
+  'onRequest',
+  'onResponse',
+  'onAuthStateChange',
+]);
 
 function isFetchLike(value: unknown): value is FetchLike {
   return typeof value === 'function';
@@ -16,7 +23,7 @@ function isFetchLike(value: unknown): value is FetchLike {
 /** The caller's own logger object is kept, so class-based hooks keep their receiver. */
 function assertLogger(value: unknown): asserts value is PaylovLogger {
   if (!isRecord(value)) throw configError('logger must be an object', 'logger', 'type');
-  for (const name of ['onRequest', 'onResponse']) {
+  for (const name of LOGGER_HOOKS) {
     const hook = value[name];
     if (hook !== undefined && typeof hook !== 'function') {
       throw configError(`logger.${name} must be a function`, `logger.${name}`, 'type');

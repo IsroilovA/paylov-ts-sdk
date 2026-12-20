@@ -86,6 +86,17 @@ describe('readSurfaceTransport', () => {
     expect(error.message).toBe(`PaylovClient config: baseUrl ${message}`);
   });
 
+  it.each(['onRequest', 'onResponse', 'onAuthStateChange'])(
+    'rejects a logger whose %s is not a function',
+    async (hook) => {
+      await expectInputError(() => transport({ logger: { [hook]: 'alert' } }), {
+        code: 'sdk_config_error',
+        field: `logger.${hook}`,
+        rule: 'type',
+      });
+    },
+  );
+
   it('keeps the caller’s logger, so class-based hooks keep their receiver', async () => {
     class CountingLogger {
       count = 0;

@@ -319,9 +319,10 @@ its usual named credential variables. The SDK accepts plain `http` only on a loo
   plain-HTTP simulator and point `baseUrl` at the proxy.
 
 - The state file holds bound cards, transactions, holds, split shares and receipts. Full card
-  numbers, OTPs and submitted receipt items stay out of the file. Every change is saved before its
-  response is sent. A failed save answers `fake_state_not_saved` (HTTP 501), an unknown outcome for
-  a write. The PAN cards come from `panCards` at every start.
+  numbers, OTPs and submitted receipt items stay out of the file, and only its owner can read or
+  write it. Every change is saved before its response is sent. A failed save answers
+  `fake_state_not_saved` (HTTP 501), an unknown outcome for a write. The PAN cards come from
+  `panCards` at every start.
 - `now` defaults to the system clock; pass a controllable clock in tests. Holds expire by it, so a
   stopped simulator does not stop their clocks.
 - What it does not simulate answers `fake_unsimulated` (HTTP 501). The SDK withholds the gateway's

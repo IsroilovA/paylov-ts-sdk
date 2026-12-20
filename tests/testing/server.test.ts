@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -141,6 +141,13 @@ describe('the gateway simulator server', () => {
       httpStatus: 404,
     });
     await Promise.all([api.close(), worker.close()]);
+  });
+
+  it('keeps the state file private, also over a file a crash left behind', async () => {
+    const stateFile = join(temporaryDirectory(), 'state.json');
+    writeFileSync(`${stateFile}.tmp`, 'partial', { mode: 0o644 });
+    await bindCard(clientOf(await start({ stateFile })));
+    expect(statSync(stateFile).mode & 0o777).toBe(0o600);
   });
 
   it('runs a controllable clock through a hold expiry', async () => {

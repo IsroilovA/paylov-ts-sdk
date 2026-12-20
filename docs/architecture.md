@@ -183,6 +183,10 @@ internal-checkout GraphQL backend stays out: it is undocumented and credential-f
 - Only a usable `invalid_grant` envelope at HTTP 401 from the password grant locks the client,
   because repeated failed attempts can lock the merchant account. Recovery is a new client.
 - A token-endpoint 429 starts a cool-down without I/O instead of a lock.
+- Refreshing starts before expiry, so a renewal that fails or is cooling down leaves a usable token:
+  calls keep sending it until it expires, unless the client is locked or closed. A refresh whose
+  answer was lost may already have superseded that token; the Bearer replay covers the resulting
+  401, so the fallback risks no duplicate operation.
 - `close()` waits for an in-flight grant, revokes the newest token, and always resolves once closed
   locally; a failed revocation, or one answered with anything but the recorded acknowledgement,
   appears only in logger events and leaves the token's validity uncertain until it expires. A

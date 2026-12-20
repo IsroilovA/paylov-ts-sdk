@@ -3,6 +3,20 @@
 Consumer-visible changes, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- While a token renewal fails or is rate-limited, calls keep using the current access token until it
+  expires instead of failing up to 60 seconds early. Rejected credentials still lock the client at
+  once.
+- The gateway simulator's `stateFile` is readable and writable only by its owner.
+
+### Fixed
+
+- A `logger.onAuthStateChange` that is not a function is rejected with `sdk_config_error`; it was
+  accepted and never called.
+
 ## [0.0.11] - 2026-12-20
 
 ### Changed

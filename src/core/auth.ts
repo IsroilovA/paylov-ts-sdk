@@ -55,6 +55,12 @@ interface TokenSet {
   readonly refreshExpiresAt: number;
 }
 
+interface CoolDown {
+  /** Epoch milliseconds. */
+  readonly until: number;
+  readonly error: PaylovApiError | PaylovProtocolError;
+}
+
 function ignore(): void {
   // A failed revocation or an abandoned wait still leaves the client closed.
 }
@@ -125,14 +131,17 @@ const decodeRevoked: Decoder<'success'> = fieldOf('status', asLiteral('success')
  * adopts each new pair at once, because a refresh rotates the refresh token.
  *
  * - A token-endpoint HTTP 429 starts a cool-down, whatever its body holds, `invalid_grant`
- *   included; until it ends `authorize()` rethrows it without I/O. It takes precedence over both
- *   rules below.
+ *   included; until it ends `authorize()` starts no grant. It takes precedence over the two rules
+ *   below.
  * - A refresh rejected with a 401 `invalid_grant` falls back to one password grant. Nothing else
  *   does: `invalid_client`, a 429 or a connection failure would fail the password grant too, and
  *   failed password attempts lock the merchant account.
  * - A 401 `invalid_grant` on the password grant is latched: every later `authorize()` rethrows it
  *   without I/O. A bare 401/403 (a proxy) or `invalid_grant` at another status is not a
  *   credential verdict and does not.
+ * - A renewal that fails or is cooling down hands out the current access token until it expires,
+ *   unless the client is locked or closed. If a refresh whose answer was lost already superseded
+ *   that token, the 401 replay recovers.
  * - A rejected grant keeps the newest access token, which may still authorize, for `close()` to
  *   revoke.
  */
@@ -145,9 +154,7 @@ export class TokenManager implements AuthProvider {
   #generation = 0;
   #grant: Promise<AuthorizationContext> | undefined;
   #rejectedPassword: PaylovApiError | undefined;
-  #coolDown:
-    | { readonly until: number; readonly error: PaylovApiError | PaylovProtocolError }
-    | undefined;
+  #coolDown: CoolDown | undefined;
   #closing: Promise<void> | undefined;
 
   constructor(config: TokenManagerConfig) {
@@ -160,21 +167,21 @@ export class TokenManager implements AuthProvider {
   async authorize(): Promise<AuthorizationContext> {
     this.#lifecycle.assertOpen();
     if (this.#rejectedPassword !== undefined) throw this.#rejectedPassword;
-    const coolDown = this.#coolDown;
-    if (coolDown !== undefined && this.#now() < coolDown.until) throw coolDown.error;
-    const tokens = this.#tokens;
-    if (tokens !== undefined && this.#now() < tokens.accessExpiresAt - REFRESH_MARGIN_MS) {
-      return this.#context(tokens);
+    const fresh = this.#usableContext(REFRESH_MARGIN_MS);
+    if (fresh !== undefined) return fresh;
+    try {
+      return await this.#renew();
+    } catch (error) {
+      return this.#currentOr(error);
     }
-    return await this.#sharedGrant();
   }
 
-  /** No I/O: what the next `authorize()` would meet, by the same precedence. */
+  /** No I/O: whether a new token can be obtained, not whether the current one still works. */
   state(): PaylovAuthState {
     const error = this.#rejectedPassword;
     if (error !== undefined) return { kind: 'locked', error };
-    const coolDown = this.#coolDown;
-    if (coolDown !== undefined && this.#now() < coolDown.until) {
+    const coolDown = this.#activeCoolDown();
+    if (coolDown !== undefined) {
       return { kind: 'rate_limited', until: new Date(coolDown.until) };
     }
     return OK;
@@ -196,6 +203,34 @@ export class TokenManager implements AuthProvider {
   async close(signal?: AbortSignal): Promise<void> {
     this.#closing ??= this.#closeAndRevoke();
     await untilAborted(this.#closing, signal, abandonedClose).catch(ignore);
+  }
+
+  #activeCoolDown(): CoolDown | undefined {
+    const coolDown = this.#coolDown;
+    return coolDown !== undefined && this.#now() < coolDown.until ? coolDown : undefined;
+  }
+
+  /** The access token held, while it has more than `marginMs` left. */
+  #usableContext(marginMs: number): AuthorizationContext | undefined {
+    const tokens = this.#tokens;
+    return tokens !== undefined && this.#now() < tokens.accessExpiresAt - marginMs
+      ? this.#context(tokens)
+      : undefined;
+  }
+
+  /** The unexpired access token after a renewal failed with `error`, else throws `error`. */
+  #currentOr(error: unknown): AuthorizationContext {
+    const isRefused = this.#lifecycle.closed || this.#rejectedPassword !== undefined;
+    const current = isRefused ? undefined : this.#usableContext(0);
+    if (current === undefined) throw error;
+    return current;
+  }
+
+  /** A new token from the shared grant, or the cool-down's error without I/O. */
+  async #renew(): Promise<AuthorizationContext> {
+    const coolDown = this.#activeCoolDown();
+    if (coolDown !== undefined) throw coolDown.error;
+    return await this.#sharedGrant();
   }
 
   #sharedGrant(): Promise<AuthorizationContext> {

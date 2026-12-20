@@ -85,15 +85,18 @@ try {
   a new token, or with the newer one a concurrent grant already supplied. A bare 401, or one with an
   incomplete envelope, is never replayed and leaves a write's outcome unknown. A refresh rejected
   with `invalid_grant` at HTTP 401 falls back to one password grant; no other refresh failure does.
+  While renewal fails for any reason but locked credentials, calls keep using the current access
+  token until it expires; only the logger events report the failure until then.
 - **Locked client.** Only an `invalid_grant` at HTTP 401 from the password grant locks the client:
   later calls rethrow it without I/O, because repeated failed logins can lock the merchant account.
   `getAuthState()` then returns `{ kind: 'locked', error }`. Fix the credentials or account, then
   construct a new client.
 - **Token rate limit.** After any HTTP 429 from the token endpoint (about 10 grants per minute on
-  the development gateway), whatever its body, calls rethrow it without I/O until
-  `retryAfterSeconds` has passed, or 60 s when the 429 carries no usable delay, and `getAuthState()`
-  returns `{ kind: 'rate_limited', until }`. A 429 is never a credential verdict: it neither locks
-  the client nor makes a rejected refresh fall back to the password.
+  the development gateway), whatever its body, the client requests no token, and calls without an
+  unexpired access token rethrow it without I/O, until `retryAfterSeconds` has passed, or 60 s when
+  the 429 carries no usable delay, and `getAuthState()` returns `{ kind: 'rate_limited', until }`. A
+  429 is never a credential verdict: it neither locks the client nor makes a rejected refresh fall
+  back to the password.
 - **Auth state.** `getAuthState()` reads the state above without I/O; it is `ok` before the first
   grant, and `close()` does not change it. `logger.onAuthStateChange` receives each change to
   `locked` or `rate_limited`, after that token request's `onResponse`; the return to `ok` has no

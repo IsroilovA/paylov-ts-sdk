@@ -342,6 +342,81 @@ describe('refresh to password fallback', () => {
   });
 });
 
+describe('a failed renewal before expiry', () => {
+  const IN_MARGIN_MS = ACCESS_LIFETIME_MS - 59_000;
+
+  it.each([
+    ['a server error', wireResponse('envelope/serverError.wire.json'), 'server_error'],
+    ['a connection failure', NETWORK_FAILURE, 'sdk_network_error'],
+  ] as const)(
+    'keeps the current token until it expires after %s',
+    async (_label, failure, code) => {
+      const { manager, fetchImpl, clock } = setup([LOGIN, failure, failure, REFRESHED]);
+      const current = await manager.authorize();
+      clock.value += IN_MARGIN_MS;
+      await expect(manager.authorize()).resolves.toEqual(current);
+      clock.value += 59_000;
+      await expect(manager.authorize()).rejects.toMatchObject({ code });
+      await expect(header(manager)).resolves.toBe(`Bearer ${REFRESH_TOKEN.access_token}`);
+      expect(fetchImpl.calls).toHaveLength(4);
+    },
+  );
+
+  it('keeps the current token through a cool-down without another grant', async () => {
+    const { manager, fetchImpl, clock } = setup([LOGIN, RATE_LIMITED_GRANT]);
+    const current = await manager.authorize();
+    clock.value += IN_MARGIN_MS;
+    await expect(manager.authorize()).resolves.toEqual(current);
+    await expect(manager.authorize()).resolves.toEqual(current);
+    expect(manager.state()).toMatchObject({ kind: 'rate_limited' });
+    clock.value += 59_000;
+    await expect(manager.authorize()).rejects.toMatchObject({ httpStatus: 429 });
+    expect(fetchImpl.calls).toHaveLength(2);
+  });
+
+  it('never hands out a token a 401 invalidated', async () => {
+    const { manager } = setup([LOGIN, NETWORK_FAILURE]);
+    const { generation } = await manager.authorize();
+    manager.invalidate(generation);
+    await expect(manager.authorize()).rejects.toMatchObject({ code: 'sdk_network_error' });
+  });
+
+  it('hands out no token once the client closed during the renewal', async () => {
+    const gate = createGate();
+    const { manager, clock } = setup([LOGIN, { ...NETWORK_FAILURE, gate }, REVOKED]);
+    await manager.authorize();
+    clock.value += IN_MARGIN_MS;
+    const waiter = captureAsync(manager.authorize());
+    await gate.started;
+    const closing = manager.close();
+    gate.release();
+    await closing;
+    await expect(waiter).resolves.toBeInstanceOf(PaylovConnectionError);
+  });
+
+  it('replays a write once when a lost refresh had superseded the token', async () => {
+    const { http, fetchImpl, clock } = setup([
+      LOGIN,
+      SUCCESS,
+      NETWORK_FAILURE,
+      EXPIRED,
+      REFRESH_REJECTED,
+      LOGIN,
+      SUCCESS,
+    ]);
+    await http.request(GET_STATUS, {}, rawPayload);
+    clock.value += IN_MARGIN_MS;
+    await expect(http.request(CREATE_RECEIPT, {}, rawPayload)).resolves.toEqual(SUCCESS_PAYLOAD);
+    expect(pathsOf(fetchImpl.calls).slice(2)).toEqual([
+      TOKEN_PATH,
+      CREATE_RECEIPT.route,
+      TOKEN_PATH,
+      TOKEN_PATH,
+      CREATE_RECEIPT.route,
+    ]);
+  });
+});
+
 describe('password latch', () => {
   it('sends a rejected password only once', async () => {
     // Repeated failed password attempts lock the merchant account.

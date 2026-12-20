@@ -8,6 +8,8 @@ for these policies.
   `retryAfterSeconds`, or as `sdk_aborted` when the caller aborted during that read. Any
   token-endpoint 429 starts the cool-down instead of a new grant, lasting a delta-seconds
   `Retry-After` from 1 to 3600 or else 60 seconds.
+- A failed or cooling-down renewal falls back to the unexpired access token, never once the client
+  is locked or closed, nor to a token a 401 invalidated.
 - Only a usable `invalid_grant` envelope at HTTP 401 is a credential verdict: it alone makes a
   rejected refresh fall back to the password grant, and on the password grant it alone latches the
   client. Never treat a 429 or `invalid_client` as one.

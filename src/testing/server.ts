@@ -4,7 +4,7 @@
  * unscripted, from the same tables.
  */
 
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import {
   createServer as createHttpServer,
   type IncomingMessage,
@@ -81,7 +81,7 @@ export interface PaylovSimulatorOptions extends PaylovSimulationOptions {
   /**
    * Persist the state to this JSON file, written atomically after every change and read at start.
    * It holds bound cards, transactions, holds, split shares and receipts. Full card numbers, OTPs
-   * and submitted receipt items stay out of the file.
+   * and submitted receipt items stay out of the file, which only its owner can read or write.
    */
   readonly stateFile?: string;
   /** Persist the state elsewhere; not with `stateFile`. Without either the state lives in memory. */
@@ -119,7 +119,9 @@ function fileStore(path: string): PaylovSimulatorStore {
       }
     },
     save: async (state) => {
-      await writeFile(temporary, state, 'utf8');
+      // `mode` applies only to a new file, so one left by a crash must not be reused.
+      await rm(temporary, { force: true });
+      await writeFile(temporary, state, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
       await rename(temporary, path);
     },
   };
