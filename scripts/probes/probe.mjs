@@ -133,7 +133,7 @@ export async function openProbe({ label }) {
   const directory = await captureDirectory();
   const redactor = loadRedactor();
   const commit = sdkCommit();
-  const basic = `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString('base64')}`;
+  const basic = `Basic ${new TextEncoder().encode(`${config.consumerKey}:${config.consumerSecret}`).toBase64()}`;
   /** @type {Promise<Tokens> | undefined} */
   let grant;
   let closed = false;

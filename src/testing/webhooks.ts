@@ -1,5 +1,6 @@
 /** Authenticated webhook requests for testing a `PaylovWebhookReceiver` integration. */
 
+import { basicAuthHeader } from '../core/auth.js';
 import { decodeWebhook } from '../webhooks/decoders.js';
 import { encodeWebhookEvent } from '../webhooks/fake.js';
 import type { PaylovWebhookCredentials, WebhookEvent, WebhookInput } from '../webhooks/types.js';
@@ -35,8 +36,7 @@ export function createWebhookRequest(
   if (decoded.kind === 'invalid') {
     throw new TypeError(`the receiver would read this event as invalid (${decoded.reason})`);
   }
-  const pair = `${credentials.login}:${credentials.password}`;
-  const authorization = `Basic ${Buffer.from(pair, 'utf8').toString('base64')}`;
+  const authorization = basicAuthHeader(credentials.login, credentials.password);
   return {
     method: 'POST',
     headers: { authorization, 'content-type': 'application/json' },

@@ -3,7 +3,7 @@
 ## Requirements
 
 - Install from npm: `npm install @isroilov_an/paylov` ([README](../../README.md#install)).
-- Node >= 24.13.1, ESM only: use `import` or `await import()`, never `require`.
+- Node >= 26.15.0, ESM only: use `import` or `await import()`, never `require`.
 - TypeScript `moduleResolution` `node16`, `nodenext` or `bundler`.
 - Four credentials (`consumerKey`, `consumerSecret`, `username`, `password`), issued once through
   [onboarding](onboarding.md) and activated by Paylov. Keep them in a secret manager.

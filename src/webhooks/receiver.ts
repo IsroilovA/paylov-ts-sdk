@@ -53,7 +53,7 @@ function decodeBasicCredentials(header: unknown): readonly [string, string] | un
 
   let decoded: string;
   try {
-    decoded = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(token, 'base64'));
+    decoded = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.fromBase64(token));
   } catch {
     return undefined;
   }

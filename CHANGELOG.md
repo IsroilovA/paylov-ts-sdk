@@ -3,6 +3,14 @@
 Consumer-visible changes, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** the minimum Node version is 26.15.0; it was 24.13.1. Earlier 26.x releases lack
+  high-severity TLS, HTTP/2 and crypto security fixes. The package targets ES2026 and uses built-ins
+  that Node 24 lacks.
+
 ## [0.0.10] - 2026-12-10
 
 ### Added

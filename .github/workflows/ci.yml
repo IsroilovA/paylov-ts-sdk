@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.13.1'
+          node-version: '26.15.0'
           cache: npm
       # No dependency needs an install script on Linux.
       - run: npm ci --ignore-scripts
@@ -40,8 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The engines floor, the latest of its line, and the active LTS.
-        node: ['24.13.1', '24.x', '26.x']
+        # The engines floor and the latest of its line, the active LTS.
+        node: ['26.15.0', '26.x']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

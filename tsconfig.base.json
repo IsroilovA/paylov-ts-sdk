@@ -1,7 +1,16 @@
 {
   "compilerOptions": {
-    "target": "ES2025",
-    "lib": ["ES2025"],
+    "target": "ES2026",
+    // ES2026 without `ES2026.Math`: Node 26 has no `Math.sumPrecise`.
+    "lib": [
+      "ES2025",
+      "ES2026.Array",
+      "ES2026.Collection",
+      "ES2026.Error",
+      "ES2026.Iterator",
+      "ES2026.JSON",
+      "ES2026.TypedArrays"
+    ],
     "module": "NodeNext",
     "moduleDetection": "force",
     "types": ["node"],

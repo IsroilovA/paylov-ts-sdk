@@ -1,7 +1,7 @@
 # @isroilov_an/paylov
 
 Unofficial server-side TypeScript SDK for the [Paylov](https://paylov.uz) payment gateway
-(Uzbekistan). Node 24.13.1+, ESM only, zero runtime dependencies.
+(Uzbekistan). Node 26.15.0+, ESM only, zero runtime dependencies.
 
 > **Not affiliated with Paylov.** This is an independent project. It is not connected to, affiliated
 > with, endorsed by, or sponsored by Paylov or its team. "Paylov" is a trademark of its owner and is

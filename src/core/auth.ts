@@ -80,8 +80,8 @@ function isRejectedGrant(error: unknown): error is PaylovApiError {
   return isPaylovApiError(error, 'invalid_grant') && error.httpStatus === 401;
 }
 
-function basicAuthHeader(consumerKey: string, consumerSecret: string): string {
-  return `Basic ${Buffer.from(`${consumerKey}:${consumerSecret}`, 'utf8').toString('base64')}`;
+export function basicAuthHeader(login: string, password: string): string {
+  return `Basic ${new TextEncoder().encode(`${login}:${password}`).toBase64()}`;
 }
 
 /**

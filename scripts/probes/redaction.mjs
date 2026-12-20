@@ -156,11 +156,7 @@ export class Redactor {
   id(value, kind) {
     if (!/^[a-z][a-z ]*$/i.test(kind)) throw new Error('identifier kind must be a plain label');
     const literal = String(value);
-    let values = this.identifiers.get(kind);
-    if (values === undefined) {
-      values = new Map();
-      this.identifiers.set(kind, values);
-    }
+    const values = this.identifiers.getOrInsertComputed(kind, () => new Map());
     let placeholder = values.get(literal);
     if (placeholder === undefined) {
       const index = values.size + 1;
@@ -300,7 +296,7 @@ export function loadRedactor() {
   const secret = env('PAYLOV_CONSUMER_SECRET');
   if (key !== undefined && secret !== undefined) {
     redactor.register(
-      Buffer.from(`${key}:${secret}`).toString('base64'),
+      new TextEncoder().encode(`${key}:${secret}`).toBase64(),
       '<credential>',
       'credential',
     );
