@@ -98,11 +98,14 @@ maintainer. Never tag or publish by hand.
 3. Once CI passes on `dev`, obtain maintainer approval, then fast-forward `main` to `dev`. Release
    runs queue in push order, so the next fast-forward need not wait.
 
-The job authenticates through npm trusted publishing and stores no token. The package's npm trusted
-publisher names GitHub Actions, `IsroilovA/paylov-ts-sdk`, workflow `release.yml`, no environment,
-and allows `npm publish`; without that permission it may only stage publishes and the job fails. A
-publish failing with `E404` or `ENEEDAUTH` means that trust is missing or names another repository,
-workflow or environment.
+Dependencies run only in the `build` job, which cannot publish or tag. Keep `npm ci` and any
+dependency out of `publish` and `tag`, which hold those rights.
+
+The `publish` job authenticates through npm trusted publishing and stores no token. The package's
+npm trusted publisher names GitHub Actions, `IsroilovA/paylov-ts-sdk`, workflow `release.yml`, no
+environment, and allows `npm publish`; without that permission it may only stage publishes and the
+job fails. A publish failing with `E404` or `ENEEDAUTH` means that trust is missing or names another
+repository, workflow or environment.
 
 ## Troubleshooting
 

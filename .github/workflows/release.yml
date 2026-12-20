@@ -19,33 +19,58 @@ jobs:
     permissions:
       contents: read
 
-  release:
-    # Publishes package.json's version once both check jobs pass on main, through npm trusted
-    # publishing (no stored token; provenance included), then tags it and creates the GitHub
-    # release from its CHANGELOG section. A version already on npm is not republished, so pushes
-    # that do not raise the version only fill in a missing tag or release, at the commit npm
-    # recorded for that version (`gitHead`), never at the pushed commit.
+  build:
+    # Dependencies run only here, without any right to publish, tag or request an OIDC token.
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
-      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    # Publishes package.json's version once both check jobs pass on main, through npm trusted
+    # publishing (no stored token; provenance included). Installs and runs no dependency: it holds
+    # the publishing identity. It publishes the checkout with the built dist/, not a tarball, because
+    # npm records `gitHead` only for a directory. A version already on npm is not republished.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      commit: ${{ steps.package.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Trusted publishing needs npm 11.5.1 or later, which Node 26.x bundles.
           node-version: '26.x'
           registry-url: 'https://registry.npmjs.org'
-          cache: npm
-      - run: npm ci --ignore-scripts
+          package-manager-cache: false
       - id: package
-        name: Read the version and its release notes
+        name: Read the version and its published commit
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
-          node scripts/checkChangelog.mjs --notes "$RUNNER_TEMP/notes.md"
           commit=$GITHUB_SHA
           if published=$(npm view "$name@$version" version 2> "$RUNNER_TEMP/view.err"); then
             if [ -n "$published" ]; then
@@ -62,17 +87,38 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - if: steps.package.outputs.published != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
       - name: Publish to npm
         if: steps.package.outputs.published != 'true'
-        # The check jobs above already ran `npm run check`; skip prepublishOnly and build once.
-        run: |
-          npm run build
-          npm publish --ignore-scripts
+        # The check jobs already ran `npm run check` and the build job built dist/.
+        run: npm publish --ignore-scripts
+
+  tag:
+    # Tags the version and creates the GitHub release from its CHANGELOG section. A push that does
+    # not raise the version only fills in a missing tag or release, at the commit npm recorded for
+    # that version (`gitHead`), never at the pushed commit.
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+          package-manager-cache: false
+      - name: Write the release notes
+        run: node scripts/checkChangelog.mjs --notes "$RUNNER_TEMP/notes.md"
       - name: Tag and create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.package.outputs.version }}
-          COMMIT: ${{ steps.package.outputs.commit }}
+          TAG: v${{ needs.publish.outputs.version }}
+          COMMIT: ${{ needs.publish.outputs.commit }}
         run: |
           # Checked alone: the default shell has no pipefail, so a failed lookup would read as no tag.
           if ! refs=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"); then
