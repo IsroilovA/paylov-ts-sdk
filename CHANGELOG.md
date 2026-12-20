@@ -5,6 +5,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A [monitoring guide](docs/usage/monitoring.md) for reporting SDK failures to Sentry.
+
 ### Changed
 
 - While a token renewal fails or is rate-limited, calls keep using the current access token until it

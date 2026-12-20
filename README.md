@@ -65,6 +65,7 @@ The guides ship in the package under `docs/usage/`. Method contracts are in the 
   each; types are in the declarations.
 - [Setup](docs/usage/setup.md): requirements, hosts, client lifecycle and a sandbox check.
 - [Errors](docs/usage/errors.md): branching on failures and recovery after an ambiguous one.
+- [Monitoring](docs/usage/monitoring.md): reporting failures to Sentry without identifiers.
 - [Webhooks](docs/usage/webhooks.md): receiving and acknowledging Paylov callbacks.
 - [Testing](docs/usage/testing.md): the in-memory gateway, the gateway simulator and webhook
   requests.
