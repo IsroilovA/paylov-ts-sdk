@@ -260,7 +260,9 @@ export class Redactor {
     /** @type {Map<string, number>} */
     const counts = new Map();
     let key = '';
-    const hit = (/** @type {string} */ kind) => counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    const hit = (/** @type {string} */ kind) => {
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    };
     const text = source.replace(
       /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
       (token, offset) => {

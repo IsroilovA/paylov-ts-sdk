@@ -56,9 +56,6 @@ export interface HttpClientConfig extends PaylovTransportConfig {
   /** Supplies Bearer headers and enables the single 401 replay. */
   readonly auth?: AuthProvider;
   readonly lifecycle?: ClientLifecycle;
-  /** Test seams for deterministic backoff and jitter; not in any public configuration. */
-  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  readonly random?: () => number;
 }
 
 function noop(): void {
@@ -149,8 +146,14 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return delay(ms, undefined, signal === undefined ? {} : { signal });
+}
+
+/** Exponential backoff for the 1-based retry number, with jitter in `[0.5, 1]`. */
+function backoffMs(retryNumber: number): number {
+  const step = BASE_DELAY_MS * 2 ** (retryNumber - 1);
+  return step * (0.5 + Math.random() * 0.5);
 }
 
 function failureCode(
@@ -304,14 +307,6 @@ export function createHttpClient(config: HttpClientConfig): HttpClient {
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxGetRetries = config.maxGetRetries ?? DEFAULT_GET_RETRIES;
   const { auth, lifecycle, logger, origin } = config;
-  const sleep = config.sleep ?? defaultSleep;
-  const random = config.random ?? Math.random;
-
-  /** Exponential backoff for the 1-based retry number, with jitter in `[0.5, 1]`. */
-  function backoffMs(retryNumber: number): number {
-    const step = BASE_DELAY_MS * 2 ** (retryNumber - 1);
-    return step * (0.5 + random() * 0.5);
-  }
 
   /**
    * One fetch and its body read under one deadline, so a gateway that sends headers and then

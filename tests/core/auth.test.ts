@@ -102,8 +102,6 @@ function setup(script: FakeResponseSpec[], logger: PaylovLogger = {}): Harness {
     origin: BASE_URL,
     fetch: fetchImpl,
     logger,
-    sleep: () => Promise.resolve(),
-    random: () => 1,
   };
   const manager = new TokenManager({
     http: createHttpClient(transport),

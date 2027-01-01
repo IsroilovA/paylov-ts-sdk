@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   PaylovApiError,
@@ -13,12 +13,13 @@ import type {
   AuthorizationContext,
   AuthProvider,
   FetchLike,
+  PaylovLogger,
   PaylovLoggerResponseEvent,
 } from '../../src/core/types.js';
 import { captureAsync, expectNoSecretLeak, recordOf } from '../helpers/asserts.js';
-import type { FakeResponseSpec } from '../helpers/fakeFetch.js';
+import { createGate, type FakeResponseSpec } from '../helpers/fakeFetch.js';
 import { wireResponse } from '../helpers/fixtures.js';
-import { BASE_URL } from '../helpers/testHttp.js';
+import { BASE_URL, skipBackoff } from '../helpers/testHttp.js';
 import {
   PASSWORD,
   PAN,
@@ -35,7 +36,8 @@ import {
 
 const EXPIRED = wireResponse('envelope/bearer.expired.wire.json');
 const BARE_401: FakeResponseSpec = { status: 401, rawBody: 'Unauthorized' };
-const STALLED: FakeResponseSpec = { delayMs: 5_000, ...SUCCESS };
+/** Never answers; the wait ends with the request signal. */
+const STALLED: FakeResponseSpec = { gate: createGate() };
 
 function errorEnvelope(code: string): { result: null; error: { code: string; message: string } } {
   return { result: null, error: { code, message: 'Gateway message.' } };
@@ -45,16 +47,24 @@ function aborted(): Error {
   return new Error('aborted');
 }
 
-function recordingSleep(): { sleeps: number[]; sleep: (ms: number) => Promise<void> } {
-  const sleeps: number[] = [];
+/** A logger and the waits between the attempts it saw, on the fake clock. */
+function recordingWaits(): { logger: PaylovLogger; waits: () => number[] } {
+  const starts: number[] = [];
   return {
-    sleeps,
-    sleep: (ms) => {
-      sleeps.push(ms);
-      return Promise.resolve();
+    logger: {
+      onRequest: () => {
+        starts.push(Date.now());
+      },
     },
+    waits: () => starts.slice(1).map((start, index) => start - (starts[index] ?? Number.NaN)),
   };
 }
+
+skipBackoff();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('deadlines and connection failures', () => {
   it('aborts the fetch and reports sdk_timeout', async () => {
@@ -181,15 +191,14 @@ describe('caller abort', () => {
     const { signal } = controller;
     const added = vi.spyOn(signal, 'addEventListener');
     const removed = vi.spyOn(signal, 'removeEventListener');
-    const sleep = (): Promise<void> => {
-      controller.abort();
-      return new Promise<void>(() => undefined);
-    };
-    const { http, fetchImpl } = client([{ status: 503 }, SUCCESS], { sleep });
-    await expect(http.request(GET_STATUS, { signal }, rawPayload)).rejects.toMatchObject({
-      code: 'sdk_aborted',
-      isSent: true,
-    });
+    vi.setTimerTickMode('manual');
+    const { http, fetchImpl } = client([{ status: 503 }, SUCCESS]);
+    const pending = captureAsync(http.request(GET_STATUS, { signal }, rawPayload));
+    await vi.advanceTimersByTimeAsync(99);
+    expect(vi.getTimerCount()).toBe(1);
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ code: 'sdk_aborted', isSent: true });
+    expect(vi.getTimerCount()).toBe(0);
     expect(fetchImpl.calls).toHaveLength(1);
     expect(added.mock.calls.length).toBe(removed.mock.calls.length);
   });
@@ -280,14 +289,14 @@ describe('client lifecycle', () => {
 
   it('refuses a GET retry after close', async () => {
     const lifecycle = new ClientLifecycle();
-    const sleep = (): Promise<void> => {
-      lifecycle.close();
-      return Promise.resolve();
-    };
-    const { http, fetchImpl } = client([{ status: 503 }, SUCCESS], { lifecycle, sleep });
-    await expect(http.request(GET_STATUS, {}, rawPayload)).rejects.toMatchObject({
-      code: 'sdk_client_closed',
-    });
+    vi.setTimerTickMode('manual');
+    const { http, fetchImpl } = client([{ status: 503 }, SUCCESS], { lifecycle });
+    const pending = captureAsync(http.request(GET_STATUS, {}, rawPayload));
+    await vi.advanceTimersByTimeAsync(99);
+    expect(vi.getTimerCount()).toBe(1);
+    lifecycle.close();
+    await vi.advanceTimersByTimeAsync(101);
+    await expect(pending).resolves.toMatchObject({ code: 'sdk_client_closed' });
     expect(fetchImpl.calls).toHaveLength(1);
   });
 });
@@ -317,7 +326,7 @@ describe('GET retries', () => {
 
   it.each([
     ['network error', NETWORK_FAILURE, {}],
-    ['timeout', { delayMs: 5_000 }, { timeoutMs: 30 }],
+    ['timeout', STALLED, { timeoutMs: 30 }],
   ] as const)('retries a pre-response %s', async (_label, failure, overrides) => {
     const { http, fetchImpl } = client([failure, SUCCESS], overrides);
     await http.request(GET_STATUS, {}, rawPayload);
@@ -333,11 +342,10 @@ describe('GET retries', () => {
   });
 
   it('never retries a 429 and surfaces its retryAfterSeconds', async () => {
-    const { sleeps, sleep } = recordingSleep();
-    const { http, fetchImpl } = client(
-      [wireResponse('auth/token.rateLimitedRetryAfter.wire.json'), SUCCESS],
-      { sleep },
-    );
+    const { http, fetchImpl } = client([
+      wireResponse('auth/token.rateLimitedRetryAfter.wire.json'),
+      SUCCESS,
+    ]);
     const error = await captureAsync(http.request(GET_STATUS, {}, rawPayload));
     expect(error).toBeInstanceOf(PaylovApiError);
     expect(error).toMatchObject({
@@ -346,7 +354,6 @@ describe('GET retries', () => {
       retryAfterSeconds: 48,
     });
     expect(fetchImpl.calls).toHaveLength(1);
-    expect(sleeps).toEqual([]);
   });
 
   it('reports a 429 whose body read failed as a status error, logged and never retried', async () => {
@@ -394,33 +401,13 @@ describe('GET retries', () => {
     [1, [200, 400]],
     [0, [100, 200]],
   ])('backs off exponentially with jitter factor random()=%s', async (randomValue, expected) => {
-    const { sleeps, sleep } = recordingSleep();
-    const { http } = client([{ status: 500 }, { status: 500 }, { status: 500 }], {
-      sleep,
-      random: () => randomValue,
-    });
+    vi.spyOn(Math, 'random').mockReturnValue(randomValue);
+    const { logger, waits } = recordingWaits();
+    const { http } = client([{ status: 500 }, { status: 500 }, { status: 500 }], { logger });
     await expect(http.request(GET_STATUS, {}, rawPayload)).rejects.toBeInstanceOf(
       PaylovProtocolError,
     );
-    expect(sleeps).toEqual(expected);
-  });
-
-  it('waits the default backoff, with the default jitter, before retrying', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], fakeNodeBuiltins: true });
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    try {
-      const { fetchImpl } = client([{ status: 503 }, SUCCESS]);
-      const http = createHttpClient({ origin: BASE_URL, fetch: fetchImpl });
-      const pending = http.request(GET_STATUS, {}, rawPayload);
-      await vi.advanceTimersByTimeAsync(99);
-      expect(fetchImpl.calls).toHaveLength(1);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(fetchImpl.calls).toHaveLength(2);
-      await expect(pending).resolves.toEqual(SUCCESS_PAYLOAD);
-    } finally {
-      vi.useRealTimers();
-      vi.restoreAllMocks();
-    }
+    expect(waits()).toEqual(expected);
   });
 });
 
@@ -429,7 +416,7 @@ describe('non-GET requests are never retried', () => {
     ['500', { status: 500 }, {}, 'sdk_unexpected_status'],
     ['503', { status: 503 }, {}, 'sdk_unexpected_status'],
     ['network error', NETWORK_FAILURE, {}, 'sdk_network_error'],
-    ['timeout', { delayMs: 5_000 }, { timeoutMs: 30 }, 'sdk_timeout'],
+    ['timeout', STALLED, { timeoutMs: 30 }, 'sdk_timeout'],
   ] as const)('makes exactly one attempt after a %s', async (_label, failure, overrides, code) => {
     for (const method of ['POST', 'DELETE'] as const) {
       for (const maxGetRetries of [undefined, 0, 5]) {
@@ -452,15 +439,16 @@ describe('the GET retry count', () => {
     [1, 2],
     [5, 6],
   ])('retries a GET %i times when configured so', async (maxGetRetries, attempts) => {
-    const { sleeps, sleep } = recordingSleep();
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const { logger, waits } = recordingWaits();
     const script = Array.from({ length: attempts + 1 }, () => serverError);
-    const { http, fetchImpl } = client(script, { maxGetRetries, sleep });
+    const { http, fetchImpl } = client(script, { maxGetRetries, logger });
     await expect(http.request(GET_STATUS, {}, rawPayload)).rejects.toMatchObject({
       code: 'server_error',
     });
     expect(fetchImpl.calls).toHaveLength(attempts);
-    // The backoff stays exponential from 200 ms (jitter pinned at 1 by the harness).
-    expect(sleeps).toEqual(Array.from({ length: maxGetRetries }, (_, i) => 200 * 2 ** i));
+    // The backoff stays exponential from 200 ms (jitter pinned at 1).
+    expect(waits()).toEqual(Array.from({ length: maxGetRetries }, (_, i) => 200 * 2 ** i));
   });
 });
 
@@ -563,7 +551,7 @@ describe('401 replay', () => {
 
   it.each([
     ['network failure', NETWORK_FAILURE, {}, 'sdk_network_error'],
-    ['timeout', { delayMs: 5_000 }, { timeoutMs: 30 }, 'sdk_timeout'],
+    ['timeout', STALLED, { timeoutMs: 30 }, 'sdk_timeout'],
     ['500', { status: 500 }, {}, 'sdk_unexpected_status'],
   ] as const)(
     'stops a POST after a failed replay: %s',

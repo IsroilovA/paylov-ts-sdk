@@ -3,8 +3,6 @@
  * `clearMocks` does not reset its call log.
  */
 
-import { setTimeout as delay } from 'node:timers/promises';
-
 import { onTestFinished } from 'vitest';
 
 import type { FetchLike } from '../../src/core/types.js';
@@ -28,8 +26,6 @@ export interface FakeResponseSpec {
   /** Raw body for non-JSON payloads, used verbatim; wins over `body`. */
   rawBody?: string;
   headers?: Record<string, string>;
-  /** Abortable delay before answering. */
-  delayMs?: number;
   /** Holds the answer until the test releases it; the wait aborts with the request signal. */
   gate?: ResponseGate;
   /** Thrown instead of answering, as a pre-response network failure. */
@@ -129,9 +125,6 @@ export function createFakeFetch(script: FakeResponseSpec[]): FetchLike & { calls
     }
 
     await spec.gate?.enter(init.signal ?? undefined);
-    if (spec.delayMs !== undefined) {
-      await delay(spec.delayMs, undefined, { signal: init.signal ?? undefined });
-    }
     if (spec.throw !== undefined) throw spec.throw as Error;
 
     const raw = spec.rawBody ?? (spec.body !== undefined ? JSON.stringify(spec.body) : '');

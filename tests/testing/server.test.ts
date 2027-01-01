@@ -329,7 +329,11 @@ describe('the gateway simulator server', () => {
 
   it('answers what it does not simulate with fake_unsimulated and reports it', async () => {
     const problems: string[] = [];
-    const simulator = await start({ onProblem: (problem) => problems.push(problem) });
+    const simulator = await start({
+      onProblem: (problem) => {
+        problems.push(problem);
+      },
+    });
     const paylov = clientOf(simulator);
 
     await expectApiError(paylov.gateway.listBanks(), { code: 'fake_unsimulated', httpStatus: 501 });
@@ -371,7 +375,9 @@ describe('the gateway simulator server', () => {
         load: () => Promise.resolve(undefined),
         save: () => Promise.reject(new Error('disk full')),
       },
-      onProblem: (problem) => problems.push(problem),
+      onProblem: (problem) => {
+        problems.push(problem);
+      },
     });
     const paylov = clientOf(simulator);
 

@@ -1,3 +1,5 @@
+import { afterEach, beforeEach, vi } from 'vitest';
+
 import { createHttpClient, type HttpClientConfig } from '../../src/core/http.js';
 import type {
   HttpClient,
@@ -8,6 +10,21 @@ import type {
 import { createFakeFetch, type FakeResponseSpec } from './fakeFetch.js';
 
 export const BASE_URL = 'https://api.paylov.test';
+
+/**
+ * Runs each test of the calling file or `describe` on a fake clock that jumps to the next timer, so
+ * retry backoff takes no real time. `vi.setTimerTickMode('manual')` stops the clock for a test.
+ * Request deadlines (`AbortSignal.timeout`) stay real.
+ */
+export function skipBackoff(): void {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], fakeNodeBuiltins: true });
+    vi.setTimerTickMode('nextTimerAsync');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}
 
 interface RecordingLogger {
   readonly logger: PaylovLogger;
@@ -46,8 +63,8 @@ export interface ResourceHarness<R> {
 }
 
 /**
- * A resource over a scripted fetch without authentication, with instant deterministic backoff
- * and a recording logger. Pass `overrides` to replace any transport option.
+ * A resource over a scripted fetch without authentication and with a recording logger. Pass
+ * `overrides` to replace any transport option.
  *
  * @example
  * const { resource, fetchImpl } = setupResource((http) => createHoldsResource(http, () => NOW), [
@@ -66,9 +83,6 @@ export function setupResource<R>(
   const http = createHttpClient({
     origin: BASE_URL,
     fetch: fetchImpl,
-    // Backoff is asserted by the transport suite; keep every other test instant.
-    sleep: () => Promise.resolve(),
-    random: () => 1,
     logger,
     ...overrides,
   });

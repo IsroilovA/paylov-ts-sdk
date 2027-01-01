@@ -31,7 +31,9 @@ export function nodeFetch(target: string, ca?: string): FetchLike {
         },
         (incoming) => {
           const chunks: Buffer[] = [];
-          incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
+          incoming.on('data', (chunk: Buffer) => {
+            chunks.push(chunk);
+          });
           incoming.on('error', reject);
           incoming.on('end', () => {
             const headers = new Headers();
@@ -45,7 +47,13 @@ export function nodeFetch(target: string, ca?: string): FetchLike {
         },
       );
       outgoing.on('error', reject);
-      init.signal?.addEventListener('abort', () => outgoing.destroy(), { once: true });
+      init.signal?.addEventListener(
+        'abort',
+        () => {
+          outgoing.destroy();
+        },
+        { once: true },
+      );
       outgoing.end(typeof init.body === 'string' ? init.body : undefined);
     });
   };

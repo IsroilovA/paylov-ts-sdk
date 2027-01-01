@@ -132,7 +132,9 @@ describe('PaylovWebhookReceiver authentication', () => {
 
   it('rejects a repeated Authorization header read through Node headersDistinct', async () => {
     const server = createServer();
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
     const address = server.address();
     if (address === null || typeof address === 'string') throw new Error('no TCP address');
     /** What `receive` answers for a Node request carrying these Authorization headers. */
@@ -147,14 +149,18 @@ describe('PaylovWebhookReceiver authentication', () => {
       sent.setHeader('authorization', authorization);
       sent.end();
       const req = await received;
-      await new Promise((resolve) => sent.on('response', resolve));
+      await new Promise((resolve) => {
+        sent.on('response', resolve);
+      });
       return receiver.receive({ ...post(CANCEL), headers: req.headersDistinct }).kind;
     };
     try {
       expect(await answer([AUTHORIZATION, WRONG_AUTHORIZATION])).toBe('invalid');
       expect(await answer([AUTHORIZATION])).toBe('transaction.cancel');
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => {
+        server.close(resolve);
+      });
     }
   });
 

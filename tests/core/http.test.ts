@@ -13,9 +13,9 @@ import type {
   PaylovLoggerResponseEvent,
 } from '../../src/core/types.js';
 import { basicAuthHeader, captureAsync, expectNoSecretLeak, recordOf } from '../helpers/asserts.js';
-import type { FakeResponseSpec } from '../helpers/fakeFetch.js';
+import { createGate, type FakeResponseSpec } from '../helpers/fakeFetch.js';
 import { wireResponse } from '../helpers/fixtures.js';
-import { BASE_URL } from '../helpers/testHttp.js';
+import { BASE_URL, skipBackoff } from '../helpers/testHttp.js';
 import {
   PASSWORD,
   PAN,
@@ -44,6 +44,8 @@ function explode(): never {
 function explodeAsync(): Promise<void> {
   return Promise.reject(new Error('async logger exploded'));
 }
+
+skipBackoff();
 
 describe('request construction', () => {
   it('joins the url, encodes query values and drops undefined ones', async () => {
@@ -298,7 +300,7 @@ describe('metadata logging', () => {
 
   it('closes an attempt that got no response with a status-0 event', async () => {
     const onResponse = vi.fn<(event: PaylovLoggerResponseEvent) => void>();
-    const { http } = client([NETWORK_FAILURE, { delayMs: 5_000 }], {
+    const { http } = client([NETWORK_FAILURE, { gate: createGate() }], {
       logger: { onResponse },
       timeoutMs: 30,
     });

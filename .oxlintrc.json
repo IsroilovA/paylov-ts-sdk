@@ -184,6 +184,7 @@
     "typescript/prefer-regexp-exec": "error",
     "typescript/prefer-string-starts-ends-with": "error",
     "eqeqeq": ["error", "always"],
+    "import/no-cycle": "error",
     "no-console": "error",
     "typescript/consistent-type-imports": [
       "error",
@@ -195,6 +196,7 @@
     "typescript/explicit-module-boundary-types": "error",
     "typescript/no-unsafe-type-assertion": "error",
     "typescript/strict-boolean-expressions": "error",
+    "typescript/strict-void-return": "error",
     "typescript/switch-exhaustiveness-check": "error",
     "complexity/complexity": [
       "error",
